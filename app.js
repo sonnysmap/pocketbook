@@ -23,7 +23,7 @@ const deckName = id => (DECKS.find(d => d.id === id) || DECKS[0]).name;
 
 /* ---------- state ---------- */
 const cards = new Map(), journal = new Map(), stats = new Map(), meta = new Map();
-let store = null, view = 'today', loaded = {cards:false};
+let store = null, view = 'home', loaded = {cards:false};
 let settings = {newPerDay: 10};
 try { Object.assign(settings, JSON.parse(localStorage.getItem('pb-settings') || '{}')); } catch (e) {}
 const saveSettings = () => localStorage.setItem('pb-settings', JSON.stringify(settings));
@@ -155,7 +155,8 @@ function render() {
   if (!store) return;
   const m = $('main');
   if (!loaded.cards) { m.innerHTML = '<p class="empty">Opening your book…</p>'; return; }
-  const f = {today: vToday, review: vReview, gym: vGym, book: vBook, journal: vJournal}[view] || vToday;
+  document.body.classList.toggle('on-home', view === 'home');
+  const f = {home: vHome, today: vToday, review: vReview, gym: vGym, book: vBook, journal: vJournal}[view] || vToday;
   stopTimers();
   f(m);
   const root = view !== 'gym' || !gym;
@@ -210,6 +211,40 @@ function vToday(m) {
   </div>` : ''}
   ${memory ? `<h2>Remember this?</h2><div class="box"><p class="small muted">${esc(shortDate(memory[0]))}</p><p style="white-space:pre-wrap">${esc(snippet(memory[1]))}</p><button class="link" data-act="open-day" data-day="${memory[0]}">Open that day</button></div>` : ''}
   `;
+}
+/* =========================== HOME =========================== */
+let homePlayed = false;
+function dailyPick() {
+  try { const d = JSON.parse(localStorage.getItem('pb-daily') || 'null'); if (d && d.day === today() && cards.has(d.id)) return cards.get(d.id); } catch (e) {}
+  if (!meta.get('seed') && cards.size < 20) return null; // wait until the book is filled
+  const c = dailyPick0(); if (c) try { localStorage.setItem('pb-daily', JSON.stringify({day: today(), id: c.id})); } catch (e) {}
+  return c;
+}
+function dailyPick0() {
+  const all = [...cards.values()].sort((a, b) => a.id < b.id ? -1 : 1);
+  const ideas = all.filter(c => c.deck === 'ideas'), quotes = all.filter(c => c.deck === 'quotes');
+  const n = [...today()].reduce((a, c) => (a * 37 + c.charCodeAt(0)) >>> 0, 11);
+  const useQuote = quotes.length && (!ideas.length || n % 2 === 1);
+  const list = useQuote ? quotes : ideas; if (!list.length) return null;
+  return list[n % list.length];
+}
+function firstSentence(t) { const one = t.split('\n')[0]; const m = one.match(/^(.{40,220}?[.!?;:])(\s|$)/); const s = m ? m[1] : one; return s.length > 230 ? s.slice(0, 220).replace(/\s+\S*$/, '') + '…' : s; }
+function vHome(m) {
+  const c = dailyPick();
+  const cur = m.querySelector('.home');
+  if (cur && cur.dataset.card === (c ? c.id : '')) return; // sync updates shouldn't restart the welcome
+  const play = !homePlayed && !!c && !calm(); if (c) homePlayed = true;
+  const late = !!document.getElementById('intro');
+  const q = c && c.deck === 'quotes';
+  m.innerHTML = `<section class="home ${play ? 'play' : 'still'} ${late ? 'late' : ''}" data-card="${c ? c.id : ''}">
+    <img class="bg" src="home.jpg" alt="">
+    <div class="twinkle" aria-hidden="true"></div>
+    <h1 class="welcome" aria-label="Welcome, learner"><span>WELCOME</span><span>LEARNER</span></h1>
+    ${c ? `<button class="daily ${q ? 'is-quote' : ''}" data-act="view" data-id="${c.id}">
+      ${q ? `<span class="d-body">${esc(c.front)}</span><span class="d-who">${esc(c.back.split('\n')[0])}</span>`
+          : `<span class="d-title">${esc(shortTitle(c))}</span><span class="d-body">${esc(firstSentence(c.back))}</span>`}
+    </button>` : ''}
+  </section>`;
 }
 function snippet(j) { const parts = []; if (j.answers) Object.entries(j.answers).forEach(([q, a]) => { if (a) parts.push(a); }); if (j.text) parts.push(j.text); const s = parts.join(' · '); return s.length > 280 ? s.slice(0, 280) + '…' : s; }
 

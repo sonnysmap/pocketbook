@@ -141,3 +141,42 @@ main.enter{animation:enterRoom .5s cubic-bezier(.2,.8,.2,1) both}
 #intro.enter .book{transform:translateX(95px) scale(2.6);transition:transform .7s cubic-bezier(.5,0,.8,.4)}
 #intro .skip{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:#9a917f;margin:0}
 @media (prefers-reduced-motion: reduce){.frame,main.enter,main.leave{animation:none}}
+
+/* ===== Home: welcome, learner ===== */
+body.on-home{background:#05070f}
+body.on-home header{background:transparent;border-bottom:0;color:#f6f1e7;backdrop-filter:none;position:fixed;left:0;right:0}
+body.on-home header .brand .dot{background:#f6f1e7;box-shadow:inset 3px 0 0 #c9c1ae}
+body.on-home .sync{color:rgba(246,241,231,.7)}
+body.on-home #menuBtn{color:#f6f1e7}
+body.on-home nav#tabs{background:rgba(8,12,24,.72);border-top-color:rgba(255,255,255,.08);backdrop-filter:blur(10px)}
+body.on-home nav#tabs button{color:rgba(246,241,231,.65)}
+body.on-home nav#tabs button.on{color:#fff;background:rgba(255,255,255,.12)}
+body.on-home main{padding:0;max-width:none}
+.home{position:fixed;inset:0;overflow:hidden;background:#05070f;color:#f6f1e7}
+.home .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 72%}
+.home::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,5,14,.55),rgba(3,5,14,0) 42%,rgba(3,5,14,0) 70%,rgba(3,5,14,.35));pointer-events:none}
+.twinkle{position:absolute;inset:0;z-index:1;pointer-events:none;background-image:radial-gradient(1.5px 1.5px at 12% 18%,#fff8d8,transparent),radial-gradient(1.2px 1.2px at 78% 12%,#fff,transparent),radial-gradient(1.6px 1.6px at 64% 30%,#ffeeb0,transparent),radial-gradient(1.2px 1.2px at 30% 34%,#fff,transparent),radial-gradient(1.4px 1.4px at 88% 40%,#fff3c4,transparent),radial-gradient(1.2px 1.2px at 8% 46%,#fff,transparent),radial-gradient(1.5px 1.5px at 46% 8%,#fff,transparent);animation:twinkle 3.2s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.25}to{opacity:1}}
+.welcome{position:absolute;z-index:2;left:0;right:0;top:calc(env(safe-area-inset-top) + 84px);margin:0;text-align:center;font:900 clamp(34px,10vw,64px)/.95 Figtree,sans-serif;letter-spacing:.14em;color:#fff7e0;text-shadow:0 0 18px rgba(255,226,140,.55),0 0 50px rgba(110,160,255,.45)}
+.welcome span{display:block}
+.daily{position:absolute;z-index:2;left:50%;top:calc(env(safe-area-inset-top) + 210px);width:min(86vw,520px);transform:translateX(-50%);border:0;background:radial-gradient(closest-side,rgba(5,9,22,.55),rgba(5,9,22,0));color:#f6f1e7;text-align:center;padding:22px 18px;cursor:pointer;display:flex;flex-direction:column;gap:10px;align-items:center}
+.daily .d-title{font:800 clamp(24px,7vw,34px)/1.1 Figtree,sans-serif;letter-spacing:.01em;color:#ffe9a8;text-shadow:0 0 22px rgba(255,210,120,.5)}
+.daily .d-body{font:500 17px/1.5 Figtree,sans-serif;text-shadow:0 1px 8px rgba(0,0,0,.8);max-width:440px}
+.daily.is-quote .d-body{font:italic 600 21px/1.45 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#fff7e0}
+.daily .d-who{font:800 11px Figtree;letter-spacing:.22em;text-transform:uppercase;color:#ffe9a8}
+/* the welcome plays, then lifts away, then the idea rises out of the book */
+.home.still .welcome{transform:translateY(-38px) scale(.5);opacity:.9}
+.home.still .daily{top:calc(env(safe-area-inset-top) + 150px)}
+.home.play .welcome span{animation:wIn 1.3s cubic-bezier(.2,.7,.2,1) both}
+.home.play .welcome span+span{animation-delay:.35s}
+.home.play .welcome{animation:wUp .9s 2.1s cubic-bezier(.6,0,.2,1) both}
+.home.play .daily{top:calc(env(safe-area-inset-top) + 150px);animation:dRise 1.4s 2.6s cubic-bezier(.15,.75,.2,1) both}
+.home.play.late .welcome span{animation-delay:1.2s}.home.play.late .welcome span+span{animation-delay:1.55s}
+.home.play.late .welcome{animation-delay:3.3s}.home.play.late .daily{animation-delay:3.8s}
+@keyframes wIn{from{opacity:0;letter-spacing:.6em;filter:blur(8px)}to{opacity:1;letter-spacing:.14em;filter:none}}
+@keyframes wUp{to{transform:translateY(-38px) scale(.5);opacity:.9}}
+@keyframes dRise{from{opacity:0;transform:translate(-50%,46vh) scale(.35);filter:blur(6px)}60%{opacity:1}to{opacity:1;transform:translate(-50%,0) scale(1);filter:none}}
+/* opening book now opens onto the scene */
+#intro .page.right{padding:0}
+#intro .page.right img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block}
+@media (prefers-reduced-motion: reduce){.twinkle{animation:none}}
