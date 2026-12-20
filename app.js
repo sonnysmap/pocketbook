@@ -136,7 +136,17 @@ $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSh
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 
 /* ---------- navigation ---------- */
-function go(v) { view = v; stopTimers(); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v)); render(); window.scrollTo(0, 0); }
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let walking = null;
+function go(v) {
+  const moved = v !== view;
+  view = v; stopTimers(); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  const m = $('main');
+  if (!moved || calm() || !loaded.cards) { render(); window.scrollTo(0, 0); return; }
+  // walk through the doorway into the next room
+  clearTimeout(walking); m.classList.remove('enter'); m.classList.add('leave');
+  walking = setTimeout(() => { m.classList.remove('leave'); render(); window.scrollTo(0, 0); void m.offsetWidth; m.classList.add('enter'); walking = setTimeout(() => m.classList.remove('enter'), 700); }, 170);
+}
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.view === 'review') rv = null; if (b.dataset.view === 'gym') gym = null; go(b.dataset.view); } });
 let timers = [];
 function stopTimers() { timers.forEach(clearInterval); timers = []; }
@@ -148,6 +158,8 @@ function render() {
   const f = {today: vToday, review: vReview, gym: vGym, book: vBook, journal: vJournal}[view] || vToday;
   stopTimers();
   f(m);
+  const root = view !== 'gym' || !gym;
+  if (root && window.PBRooms) m.insertAdjacentHTML('afterbegin', window.PBRooms.wall(view, cards, today(), view === 'review' && rv && rv.queue[rv.i] && cards.has(rv.queue[rv.i])));
 }
 // re-render from sync updates, but never while you're typing in the page
 function softRender() { const a = document.activeElement; if (a && $('main').contains(a) && /TEXTAREA|INPUT|SELECT/.test(a.tagName)) return; render(); }
@@ -436,7 +448,7 @@ function vBook(m) {
   <div><button class="chip ${bk.deck === 'all' ? 'on' : ''}" data-deck-f="all">All ${cards.size}</button>${DECKS.map(d => `<button class="chip ${bk.deck === d.id ? 'on' : ''}" data-deck-f="${d.id}">${d.name} ${counts[d.id] || 0}</button>`).join('')}</div>
   ${tags.length ? `<div style="margin-top:2px">${tags.map(t => `<button class="chip ${bk.tag === t ? 'on' : ''}" data-tag-f="${esc(t)}" style="font-weight:600">#${esc(t)}</button>`).join('')}</div>` : ''}
   <div class="list" style="margin-top:10px">${list.length ? list.map(c => `<button class="item" data-act="view" data-id="${c.id}"><div class="t">${esc(c.deck === 'quotes' ? c.front : shortTitle(c))}</div><div class="s">${esc(c.deck === 'quotes' ? '— ' + c.back.split('\n')[0] : c.back.replace(/\n/g, ' '))}</div></button>`).join('') : `<p class="empty">${cards.size ? 'Nothing matches.' : 'No cards yet.'}</p>`}</div>`;
-  const inp = $('bkq'); inp.addEventListener('input', () => { bk.q = inp.value; const pos = inp.selectionStart; vBook(m); const n = $('bkq'); n.focus(); n.setSelectionRange(pos, pos); });
+  const inp = $('bkq'); inp.addEventListener('input', () => { bk.q = inp.value; const pos = inp.selectionStart; render(); const n = $('bkq'); n.focus(); n.setSelectionRange(pos, pos); });
   if (hadFocus) inp.focus();
 }
 function viewCard(id) {

@@ -81,3 +81,63 @@ button.chip{cursor:pointer}
 .empty{text-align:center;color:var(--soft);padding:30px 10px}
 kbd{font:600 12px Figtree;background:#ece5d6;border-radius:4px;padding:1px 5px}
 nav#tabs[hidden]{display:none}
+
+/* ===== Rooms: framed walls at the top of each tab ===== */
+.wall{position:relative;margin:-16px -16px 14px;height:178px;overflow:hidden;border-bottom:1px solid rgba(0,0,0,.08)}
+.wall.small{height:120px}
+.wall .rail{position:absolute;left:0;right:0;top:14px;height:5px;background:linear-gradient(#b08a5a,#7d5c36);box-shadow:0 2px 3px rgba(0,0,0,.15)}
+.wall .baseboard{position:absolute;left:0;right:0;bottom:0;height:12px;background:linear-gradient(#fff 0 2px,#e9e2d3 2px 4px,#f6f1e7 4px);box-shadow:0 -1px 0 rgba(0,0,0,.08)}
+.wall .frames{position:absolute;left:0;right:0;top:30px;display:flex;justify-content:center;align-items:flex-start;gap:12px;padding:0 10px;transform:translateY(calc(var(--sy,0) * .22px))}
+.wall.small .frames{top:26px}
+.wall .roomname{position:absolute;left:14px;bottom:20px;font:800 10px Figtree,sans-serif;letter-spacing:.22em;text-transform:uppercase;padding:3px 8px;border-radius:3px;background:rgba(255,255,255,.72);color:#4a4333;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.frame{position:relative;border:0;padding:0;background:none;cursor:pointer;transform-origin:50% -14px;animation:hang 1.6s cubic-bezier(.3,1.6,.5,1) both}
+.frame:nth-child(2){animation-delay:.08s}.frame:nth-child(3){animation-delay:.16s}
+.frame .wire{position:absolute;left:50%;top:-16px;width:44%;height:16px;transform:translateX(-50%);border:1px solid rgba(60,40,20,.45);border-bottom:0;clip-path:polygon(50% 0,100% 100%,0 100%);background:none}
+.frame .wire::after{content:"";position:absolute;left:50%;top:-3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#8a6a3a}
+.painting svg{display:block;width:84px;height:63px;border:5px solid #c9a24c;outline:2px solid #8c6a24;outline-offset:-2px;box-shadow:inset 0 0 0 2px #e8cf86,0 6px 10px -4px rgba(0,0,0,.45);background:#fff}
+.painting .plaque{display:block;margin:6px auto 0;width:max-content;max-width:96px;font:700 8.5px/1.2 Figtree;letter-spacing:.04em;color:#3d3628;background:#efe6cf;padding:2px 5px;border-radius:2px;box-shadow:0 1px 1px rgba(0,0,0,.2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qframe .mat{display:block;width:124px;height:100px;padding:10px 9px;background:#fffdf7;border:5px solid #1f1c17;box-shadow:inset 0 0 0 6px #f3eee2,0 6px 10px -4px rgba(0,0,0,.45);text-align:center;overflow:hidden}
+.qframe q{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font:italic 600 11px/1.35 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#1f1c17;quotes:"“" "”"}
+.qframe cite{display:block;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 8.5px Figtree;letter-spacing:.08em;text-transform:uppercase;color:#6b6457;font-style:normal}
+.wall.small .qframe .mat{width:200px;height:72px;padding:7px 10px}
+.wall.small .qframe q{-webkit-line-clamp:2}
+.frame:hover{filter:brightness(1.04)}
+.frame:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+@keyframes hang{0%{transform:rotate(-7deg);opacity:0}15%{opacity:1}100%{transform:rotate(0)}}
+/* wallpapers */
+.w-foyer{background:repeating-linear-gradient(90deg,#e6edf7 0 18px,#dde6f2 18px 36px)}
+.w-study{background:#2f4a3f radial-gradient(rgba(255,255,255,.07) 2px,transparent 2.5px) 0 0/16px 16px}
+.w-study .roomname{background:rgba(255,255,255,.85)}
+.w-gym{background-color:#b9644a;background-image:linear-gradient(rgba(255,255,255,.18) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.18) 2px,transparent 2px),linear-gradient(90deg,rgba(255,255,255,.18) 2px,transparent 2px);background-size:40px 20px,40px 40px,40px 40px;background-position:0 0,0 0,20px 20px}
+.w-library{background:repeating-linear-gradient(90deg,#6e4b31 0 3px,#7b553a 3px 46px,#6a472f 46px 49px)}
+.w-library .roomname{background:rgba(255,248,230,.88)}
+.w-nook{background:#efd9a0 radial-gradient(rgba(140,90,20,.16) 2px,transparent 2.5px) 0 0/14px 14px}
+/* walking between rooms */
+main{transform-origin:50% 120px}
+main.leave{animation:leaveRoom .17s ease-in both}
+main.enter{animation:enterRoom .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes leaveRoom{to{opacity:0;transform:scale(1.07)}}
+@keyframes enterRoom{from{opacity:0;transform:scale(.93) translateY(10px)}to{opacity:1;transform:none}}
+
+/* ===== Opening: the book swings open ===== */
+#intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#fbf7ef,#efe6d4);perspective:1400px;cursor:pointer;transition:opacity .55s ease}
+#intro .book{position:relative;width:190px;height:250px;transform-style:preserve-3d;transform:translateX(0) rotateX(8deg);transition:transform 1.4s cubic-bezier(.6,0,.2,1)}
+#intro.open .book{transform:translateX(95px) rotateX(0)}
+#intro .page{position:absolute;inset:0;background:#fffdf6;border-radius:2px 8px 8px 2px;box-shadow:0 20px 40px -18px rgba(40,30,10,.5),inset 6px 0 10px -6px rgba(0,0,0,.25);padding:30px 18px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+#intro .lines{position:absolute;inset:0;background:repeating-linear-gradient(transparent 0 21px,#dfe7f1 21px 22px);opacity:.8}
+#intro .iq{position:relative;margin:0;font:italic 600 15px/1.45 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;color:#1f1c17;opacity:0;transition:opacity .6s .9s}
+#intro .iw{position:relative;margin:8px 0 0;font:700 10px Figtree;letter-spacing:.1em;text-transform:uppercase;color:#6b6457;opacity:0;transition:opacity .6s 1.1s}
+#intro.open .iq,#intro.open .iw{opacity:1}
+#intro .cover{position:absolute;inset:0;transform-origin:left center;transform-style:preserve-3d;transition:transform 1.4s cubic-bezier(.6,0,.2,1)}
+#intro.open .cover{transform:rotateY(-170deg)}
+#intro .cover>div{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:3px 10px 10px 3px}
+#intro .front{background:linear-gradient(135deg,#34588f,#2b4a7a 55%,#22406b);box-shadow:0 22px 40px -16px rgba(20,30,60,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#f6f1e7}
+#intro .front .spine{position:absolute;left:0;top:0;bottom:0;width:22px;background:#1a3157;border-radius:3px 0 0 3px}
+#intro .front .ribbon{position:absolute;right:30px;top:0;width:16px;height:70px;background:#ffe27a;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)}
+#intro .front .star{font-size:46px;line-height:1;margin-left:12px}
+#intro .front .title{font:800 20px Figtree,sans-serif;letter-spacing:.02em;margin-left:12px}
+#intro .back{transform:rotateY(180deg);background:#22406b linear-gradient(90deg,#1a3157,#2b4a7a)}
+#intro.enter{opacity:0;pointer-events:none}
+#intro.enter .book{transform:translateX(95px) scale(2.6);transition:transform .7s cubic-bezier(.5,0,.8,.4)}
+#intro .skip{position:absolute;bottom:calc(28px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;color:#9a917f;margin:0}
+@media (prefers-reduced-motion: reduce){.frame,main.enter,main.leave{animation:none}}
