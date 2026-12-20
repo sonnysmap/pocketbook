@@ -79,7 +79,5 @@ button.chip{cursor:pointer}
 .err{color:var(--bad);min-height:1.4em;font-size:14px}
 .links .item{padding:8px 10px}
 .empty{text-align:center;color:var(--soft);padding:30px 10px}
-.pbl{display:block;width:92px;height:31px;background:var(--ink);-webkit-mask:url(pb-mask.png) left center/contain no-repeat;mask:url(pb-mask.png) left center/contain no-repeat}
-.pbl.big{width:210px;height:71px;margin:0 0 16px}
 kbd{font:600 12px Figtree;background:#ece5d6;border-radius:4px;padding:1px 5px}
 nav#tabs[hidden]{display:none}
