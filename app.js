@@ -144,7 +144,7 @@ function stopTimers() { timers.forEach(clearInterval); timers = []; }
 function render() {
   if (!store) return;
   const m = $('main');
-  if (!loaded.cards) { m.innerHTML = '<p class="empty hand">shaving away assumptions…</p>'; return; }
+  if (!loaded.cards) { m.innerHTML = '<p class="empty">Opening your book…</p>'; return; }
   const f = {today: vToday, review: vReview, gym: vGym, book: vBook, journal: vJournal}[view] || vToday;
   stopTimers();
   f(m);
@@ -170,44 +170,35 @@ function vToday(m) {
   const j = journal.get(today()) || {};
   const journaled = !!(j.text || (j.answers && Object.values(j.answers).some(Boolean)));
   const drilled = [...stats.values()].some(s => s.day === today());
-  const ideas = [...cards.values()].filter(c => c.deck === 'ideas');
-  const quotes = [...cards.values()].filter(c => c.deck === 'quotes').sort((a, b) => a.id < b.id ? -1 : 1);
-  const doy = dayOfYear();
-  const epi = quotes.length ? quotes[(doy * 7) % quotes.length] : null;
+  const ideas = [...cards.values()].filter(c => c.deck === 'ideas' || c.deck === 'quotes');
   const sparkId = (() => { if (!ideas.length) return null; const n = [...today()].reduce((a, c) => a * 33 + c.charCodeAt(0) >>> 0, 5); return ideas.sort((a, b) => a.id < b.id ? -1 : 1)[n % ideas.length].id; })();
   const spark = sparkId && cards.get(sparkId);
   const old = [...journal.entries()].filter(([d, x]) => d <= addDays(today(), -7) && (x.text || x.answers));
   const memory = old.length ? old[Math.floor((Date.now() / 864e5) % old.length)] : null;
   m.innerHTML = `
-  <p class="kicker">Page ${doy} · ${esc(longDate(today()))}</p>
-  <h1>${greeting()}</h1>
-  ${epi ? `<figure class="epigraph"><blockquote>${esc(epi.front)}</blockquote><figcaption>— ${esc(epi.back.split('\n')[0])}</figcaption></figure>` : ''}
+  <p class="muted small" style="margin:0">${esc(longDate(today()))}</p>
+  <h1>Your pocket book</h1>
   <div class="stats" style="margin-top:12px">
     <div class="stat"><b>${q.length}</b><span>to review</span></div>
     <div class="stat"><b>${cards.size}</b><span>cards</span></div>
     <div class="stat"><b>${streak()}</b><span>day streak</span></div>
   </div>
-  <h2>Today's three reps</h2>
+  <h2>Today's 3 reps</h2>
   <div class="list">
     <button class="item" data-go="review"><div class="t">${q.length ? '↻ Review ' + q.length + ' card' + (q.length === 1 ? '' : 's') : '✓ Reviews done'}</div><div class="s">${q.length ? 'Try to recall before you flip. ' + (dueN ? dueN + ' due, ' : '') + 'about ' + Math.max(1, Math.round(q.length * 0.3)) + ' min' : 'Come back tomorrow, or add new cards'}</div></button>
     <button class="item" data-go="gym"><div class="t">${drilled ? '✓ ' : '✦ '}One memory drill</div><div class="s">${drilled ? 'Done today. Another one never hurts.' : 'Two minutes in the Gym: free recall, word chain, Mozzie mode…'}</div></button>
     <button class="item" data-go="journal"><div class="t">${journaled ? '✓ ' : '✎ '}Write today down</div><div class="s">${journaled ? 'Saved. Future you says thanks.' : esc(promptsFor(today())[0])}</div></button>
   </div>
-  ${spark ? `<h2>Drop this in a conversation</h2>
-  <div class="box index">
-    <p class="hand" style="margin-bottom:2px">say what you know before you peek ↓</p>
+  ${spark ? `<h2>Spark for today</h2>
+  <div class="box hl ${spark.deck === 'quotes' ? 'quote' : ''}">
+    <p class="small muted" style="margin-bottom:4px">Before you tap, try to say what you know about it.</p>
     <div class="front">${esc(spark.deck === 'quotes' ? spark.front : shortTitle(spark))}</div>
     <div id="sparkBack" hidden><hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div class="back">${esc(spark.deck === 'quotes' ? spark.back : spark.back)}</div>${spark.where ? `<div class="where">${esc(spark.where)}</div>` : ''}</div>
-    <div class="row" style="margin-top:12px"><button class="btn sm ghost" data-act="spark-show">Show</button><span class="muted small">No. ${cardNo(spark)} · then work it in somewhere today.</span></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm ghost" data-act="spark-show">Show</button><span class="muted small">Then try to bring it up in a conversation today.</span></div>
   </div>` : ''}
   ${memory ? `<h2>Remember this?</h2><div class="box"><p class="small muted">${esc(shortDate(memory[0]))}</p><p style="white-space:pre-wrap">${esc(snippet(memory[1]))}</p><button class="link" data-act="open-day" data-day="${memory[0]}">Open that day</button></div>` : ''}
-  <p class="colophon">❦<br>${esc(COLOPHON[doy % COLOPHON.length])}</p>
   `;
 }
-const COLOPHON = ['Never odd or even.', 'It\'s not that deep.', 'Yo, banana boy!', 'Same ship, new planks.', 'Shave away the extra assumptions.', 'The emus won. Keep going anyway.', 'Between stimulus and response, there is a space.', 'Pando is one tree. Your ideas can be too.', 'We are all just walking each other home.', 'Racecar reads the same both ways. So does a good day.'];
-function dayOfYear() { const n = new Date(); return Math.floor((n - new Date(n.getFullYear(), 0, 0)) / 864e5); }
-function greeting() { const h = new Date().getHours(); return h < 5 ? 'Late night page' : h < 12 ? 'Morning page' : h < 17 ? 'Afternoon page' : 'Evening page'; }
-function cardNo(c) { const all = [...cards.values()].sort((a, b) => (a.created || 0) - (b.created || 0) || ((a.order ?? 0) - (b.order ?? 0)) || (a.id < b.id ? -1 : 1)); return String(all.findIndex(x => x.id === c.id) + 1).padStart(3, '0'); }
 function snippet(j) { const parts = []; if (j.answers) Object.entries(j.answers).forEach(([q, a]) => { if (a) parts.push(a); }); if (j.text) parts.push(j.text); const s = parts.join(' · '); return s.length > 280 ? s.slice(0, 280) + '…' : s; }
 
 /* =========================== REVIEW =========================== */
@@ -217,8 +208,8 @@ function vReview(m) {
   if (!rv) startReview(null);
   const id = rv.queue[rv.i]; const c = id && cards.get(id);
   if (!c) {
-    m.innerHTML = `<h1>Recall</h1>
-    <div class="box empty index"><div class="big" style="font-family:var(--serif)">❦</div><p style="margin-top:10px">${rv.done ? `${rv.done} card${rv.done === 1 ? '' : 's'} recalled. That's the workout.` : 'Nothing due. It\'s not that deep.'}</p>
+    m.innerHTML = `<h1>Review</h1>
+    <div class="box empty"><div class="big">✓</div><p style="margin-top:10px">${rv.done ? `Nice. You reviewed ${rv.done} card${rv.done === 1 ? '' : 's'}.` : 'Nothing due right now.'}</p>
     <p class="small">Cards come back right before you'd forget them. That spacing is what makes them stick.</p></div>
     <h2>Extra practice</h2><p class="muted small">Pull cards early from one deck (doesn't change the schedule much, good for warmups).</p>
     <div class="row">${DECKS.map(d => `<button class="btn sm plain" data-act="cram" data-deck="${d.id}">${d.name}</button>`).join('')}</div>`;
@@ -229,10 +220,10 @@ function vReview(m) {
   const prompt = q ? 'Who said it? Where is it from?' : c.deck === 'music' ? 'How does it go? First line, hook, beat…' : c.deck === 'me' ? 'Picture it. What comes back?' : 'Explain it like you would in a conversation.';
   const preview = [1, 2, 3, 4].map(r => ivlLabel(schedule(c, r).ivl));
   m.innerHTML = `
-  <div class="row"><h1 class="grow" style="margin:0">Recall</h1><span class="muted small">${left} left</span></div>
+  <div class="row"><h1 class="grow" style="margin:0">Review</h1><span class="muted small">${left} left</span></div>
   <div class="progress"><i style="width:${rv.total ? Math.round(100 * rv.done / Math.max(rv.total, rv.done + left)) : 0}%"></i></div>
-  <div class="box index ${q ? 'quote' : ''}">
-    <span class="cardno">No. ${cardNo(c)}</span><span class="chip deck-${c.deck}">${esc(deckName(c.deck))}</span>${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}${isNew(c) ? '<span class="chip" style="background:var(--hi);color:#5b4a00">new</span>' : ''}
+  <div class="box ${q ? 'quote' : ''}">
+    <span class="chip deck-${c.deck}">${esc(deckName(c.deck))}</span>${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}${isNew(c) ? '<span class="chip" style="background:var(--hi);color:#5b4a00">new</span>' : ''}
     <div class="front" style="margin-top:6px">${esc(c.front)}</div>
     ${!rv.shown ? `
       <label class="f" for="attempt">${prompt}</label>
@@ -240,7 +231,7 @@ function vReview(m) {
       <button class="btn wide" style="margin-top:10px" data-act="reveal">Show answer <kbd>space</kbd></button>
       <p class="small muted" style="margin-top:8px">The struggle to remember is the workout. Give it a real try first, even 10 seconds.</p>`
     : `
-      ${rv.attempt.trim() ? `<div class="attempt"><span class="hand">you said:</span>\n${esc(rv.attempt)}</div>` : ''}
+      ${rv.attempt.trim() ? `<div class="attempt"><b class="small">You said:</b>\n${esc(rv.attempt)}</div>` : ''}
       <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
       <div class="back">${esc(c.back)}</div>
       ${c.where ? `<div class="where"><b class="small">Where it comes up:</b> ${esc(c.where)}</div>` : ''}
@@ -285,7 +276,7 @@ function scoresFor(id) { return [...stats.values()].filter(s => s.drill === id).
 function bars(id) { const s = scoresFor(id).slice(-20); if (!s.length) return ''; const mx = Math.max(...s.map(x => x.max ? x.score / x.max : x.score), 1); return `<div class="bars" title="Your last ${s.length} scores">${s.map(x => `<i style="height:${Math.max(5, Math.round(100 * (x.max ? x.score / x.max : x.score) / mx))}%"></i>`).join('')}</div>`; }
 function vGym(m) {
   if (!gym) {
-    m.innerHTML = `<h1>The gym</h1>
+    m.innerHTML = `<h1>Memory gym</h1>
     <p class="muted">Short drills that train pulling things up <i>without</i> a cue, which is the exact thing that's hard for you. One a day is plenty.</p>
     <div class="drills">${DRILLS.map(d => { const s = scoresFor(d.id); const last = s[s.length - 1]; return `<button class="drill" data-drill="${d.id}"><em>${d.em}</em><b>${d.name}</b><span>${d.sub}</span>${last ? `<span class="small" style="color:var(--acc)">Last: ${last.max ? last.score + '/' + last.max : last.score} · ${s.length}×</span>` : ''}</button>`; }).join('')}</div>
     <h2>Why these work</h2>
@@ -440,18 +431,18 @@ function vBook(m) {
   const tags = [...new Set([...cards.values()].filter(c => bk.deck === 'all' || c.deck === bk.deck).flatMap(c => c.tags || []))].sort();
   const counts = {}; cards.forEach(c => counts[c.deck] = (counts[c.deck] || 0) + 1);
   const hadFocus = document.activeElement && document.activeElement.id === 'bkq';
-  m.innerHTML = `<div class="row"><h1 class="grow" style="margin:0">The index</h1><button class="btn sm" data-act="new-card" data-deck="${bk.deck === 'all' ? 'ideas' : bk.deck}">+ Card</button></div>
+  m.innerHTML = `<div class="row"><h1 class="grow" style="margin:0">The book</h1><button class="btn sm" data-act="new-card" data-deck="${bk.deck === 'all' ? 'ideas' : bk.deck}">+ Card</button></div>
   <input type="search" id="bkq" placeholder="Search ${cards.size} cards" value="${esc(bk.q)}" style="margin:12px 0 8px">
   <div><button class="chip ${bk.deck === 'all' ? 'on' : ''}" data-deck-f="all">All ${cards.size}</button>${DECKS.map(d => `<button class="chip ${bk.deck === d.id ? 'on' : ''}" data-deck-f="${d.id}">${d.name} ${counts[d.id] || 0}</button>`).join('')}</div>
   ${tags.length ? `<div style="margin-top:2px">${tags.map(t => `<button class="chip ${bk.tag === t ? 'on' : ''}" data-tag-f="${esc(t)}" style="font-weight:600">#${esc(t)}</button>`).join('')}</div>` : ''}
-  <div class="list" style="margin-top:10px">${list.length ? list.map(c => `<button class="item deckline-${c.deck}" data-act="view" data-id="${c.id}"><div class="t">${esc(c.deck === 'quotes' ? c.front : shortTitle(c))}</div><div class="s">${esc(c.deck === 'quotes' ? '— ' + c.back.split('\n')[0] : c.back.replace(/\n/g, ' '))}</div></button>`).join('') : `<p class="empty">${cards.size ? 'Nothing matches.' : 'No cards yet.'}</p>`}</div>`;
+  <div class="list" style="margin-top:10px">${list.length ? list.map(c => `<button class="item" data-act="view" data-id="${c.id}"><div class="t">${esc(c.deck === 'quotes' ? c.front : shortTitle(c))}</div><div class="s">${esc(c.deck === 'quotes' ? '— ' + c.back.split('\n')[0] : c.back.replace(/\n/g, ' '))}</div></button>`).join('') : `<p class="empty">${cards.size ? 'Nothing matches.' : 'No cards yet.'}</p>`}</div>`;
   const inp = $('bkq'); inp.addEventListener('input', () => { bk.q = inp.value; const pos = inp.selectionStart; vBook(m); const n = $('bkq'); n.focus(); n.setSelectionRange(pos, pos); });
   if (hadFocus) inp.focus();
 }
 function viewCard(id) {
   const c = cards.get(id); if (!c) return;
   const sched = c.due ? `Next review ${c.due <= today() ? 'today' : shortDate(c.due)} · seen ${c.reps || 0}× in a row` : 'New, not reviewed yet';
-  openSheet(`<div class="row"><span class="cardno">No. ${cardNo(c)}</span><span class="chip deck-${c.deck}">${esc(deckName(c.deck))}</span>${(c.tags || []).map(t => `<span class="chip">#${esc(t)}</span>`).join('')}<span class="grow"></span><button class="icon" data-act="close">✕</button></div>
+  openSheet(`<div class="row"><span class="chip deck-${c.deck}">${esc(deckName(c.deck))}</span>${(c.tags || []).map(t => `<span class="chip">#${esc(t)}</span>`).join('')}<span class="grow"></span><button class="icon" data-act="close">✕</button></div>
   <div class="${c.deck === 'quotes' ? 'quote' : ''}"><div class="front" style="margin:8px 0 10px">${esc(c.front)}</div><div class="back">${esc(c.back)}</div></div>
   ${c.where ? `<div class="where"><b class="small">Where it comes up:</b> ${esc(c.where)}</div>` : ''}
   ${linksHtml(c, false)}
@@ -499,7 +490,7 @@ let jDay = null;
 function vJournal(m) {
   const day = jDay || today(); const j = journal.get(day) || {}; const ps = (j.answers && Object.keys(j.answers).length) ? Object.keys(j.answers) : promptsFor(day);
   const days = [...journal.keys()].sort().reverse().filter(d => d !== day).slice(0, 30);
-  m.innerHTML = `<div class="row"><h1 class="grow" style="margin:0">${day === today() ? 'Margin notes' : esc(shortDate(day))}</h1>${day !== today() ? '<button class="btn sm plain" data-act="j-today">Back to today</button>' : ''}</div>
+  m.innerHTML = `<div class="row"><h1 class="grow" style="margin:0">${day === today() ? 'Today' : esc(shortDate(day))}</h1>${day !== today() ? '<button class="btn sm plain" data-act="j-today">Back to today</button>' : ''}</div>
   <p class="muted small">${esc(longDate(day))}. Short is fine. You're leaving cues for future you.</p>
   <form id="jForm">${ps.map((p, i) => `<label class="f">${esc(p)}</label><textarea name="a${i}" style="min-height:60px">${esc((j.answers || {})[p] || '')}</textarea>${(j.answers || {})[p] ? `<button type="button" class="link small" data-act="j-card" data-q="${esc(p)}">Make this a Me card</button>` : ''}`).join('')}
   <label class="f">Anything else</label><textarea name="text" style="min-height:120px">${esc(j.text || '')}</textarea>
@@ -612,7 +603,7 @@ document.addEventListener('keydown', e => {
 function loginScreen() {
   const m = $('main'); $('sync').textContent = '';
   $('tabs').hidden = true;
-  m.innerHTML = `<div class="login"><div class="cover"><span class="band"></span><div class="cover-t">Pocket<br>Book</div><div class="cover-s">ideas · quotes · me · music</div></div><p class="muted">Your second brain, and a gym to train the first one. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
+  m.innerHTML = `<div class="login"><h1>Pocket Book</h1><p class="muted">Your second brain, and a gym to train the first one. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
   <form id="lf"><input type="email" name="e" placeholder="Email" autocomplete="username" required style="margin-top:12px"><input type="password" name="p" placeholder="Password (6+ characters)" autocomplete="current-password" required minlength="6" style="margin-top:10px">
   <button class="btn wide" style="margin-top:12px">Sign in</button>
   <div class="row" style="margin-top:8px;justify-content:space-between"><button type="button" class="link" name="up">Create account</button><button type="button" class="link" name="fg">Forgot password?</button></div>
@@ -655,7 +646,7 @@ function maybeSeed() {
 
 if (localStorage.getItem('pb-mode') === 'local' || !window.PBFB) start(localStore());
 else {
-  $('main').innerHTML = '<p class="empty hand">opening the book…</p>';
+  $('main').innerHTML = '<p class="empty">Opening your book…</p>';
   let started = false;
   window.PBFB.onUser(u => {
     if (u && !started) { started = true; window.PB_USER = u; start(window.PBFB.store(u.uid)); }
