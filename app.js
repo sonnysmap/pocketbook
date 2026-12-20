@@ -557,6 +557,7 @@ function openMenu() {
   <div class="box"><b>${cloud ? 'Syncing as ' + esc(window.PB_USER && window.PB_USER.email || '') : 'Saved on this device only'}</b>
   <p class="small muted" style="margin:4px 0 8px">${cloud ? 'Works offline. Changes sync when you\'re back online.' : 'Sign in to sync between your phone and laptop.'}</p>
   ${cloud ? '<button class="btn sm plain" data-act="signout">Sign out</button>' : (window.PBFB ? '<button class="btn sm" data-act="to-login">Sign in to sync</button>' : '')}</div>
+  <div class="box" id="lockBox" hidden><b id="lockTitle"></b><p class="small muted" style="margin:4px 0 8px" id="lockSub"></p><button class="btn sm" id="lockBtn"></button></div>
   <label class="f">New cards per day</label><input type="number" id="npd" min="0" max="100" value="${settings.newPerDay}">
   <h2>Import from Quizlet</h2>
   <p class="small muted">In Quizlet open the set, ⋯ → Export. Set "Between term and definition" to <b>Custom: ||</b> and "Between rows" to <b>Custom: ##</b> (so multi-line answers survive), copy, and paste here.</p>
@@ -567,7 +568,22 @@ function openMenu() {
   <h2>Backup</h2><button class="btn sm plain" data-act="export">Download everything (JSON)</button>
   ${window.PB_RULES_BLOCKED ? rulesHelp() : ''}
   <p class="small muted" style="margin-top:20px">Pocket Book · data lives in your Firebase under users/&lt;you&gt;/pb_*</p>`, el => {
+    lockSettings(el);
     el.querySelector('#npd').addEventListener('change', e => { settings.newPerDay = Math.max(0, Math.min(100, +e.target.value || 0)); saveSettings(); render(); });
+  });
+}
+async function lockSettings(el) {
+  const L = window.PBLock; if (!L || !(await L.available())) return;
+  const box = el.querySelector('#lockBox'); if (!box) return;
+  const paint = () => { const on = L.isOn();
+    el.querySelector('#lockTitle').textContent = on ? L.NAME + ' lock is on' : 'Lock with ' + L.NAME;
+    el.querySelector('#lockSub').textContent = on ? 'Pocket Book asks for ' + L.NAME + ' when you open it on this device, and after 5 minutes away.' : 'Ask for ' + L.NAME + ' whenever Pocket Book opens on this device. Set it up once on each device.';
+    const b = el.querySelector('#lockBtn'); b.textContent = on ? 'Turn off' : 'Turn on'; b.className = on ? 'btn sm plain' : 'btn sm'; };
+  paint(); box.hidden = false;
+  el.querySelector('#lockBtn').addEventListener('click', async () => {
+    try { if (L.isOn()) { if (await L.disable()) flash('Lock turned off'); } else if (await L.enable()) flash('Done. Pocket Book will ask for ' + L.NAME + ' when you open it.'); }
+    catch (e) { if (!e || e.name !== 'NotAllowedError') flash('Couldn\'t set up the lock: ' + (e && e.name || e)); }
+    paint();
   });
 }
 function rulesHelp() { return `<h2>Sync is blocked</h2><p class="small">Your Firestore rules don't allow Pocket Book's collections yet. In the Firebase console → Firestore → Rules, make sure you have:</p><pre class="box small" style="white-space:pre-wrap">match /users/{uid}/{doc=**} {\n  allow read, write: if request.auth != null && request.auth.uid == uid;\n}</pre>`; }
