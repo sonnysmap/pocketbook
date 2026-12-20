@@ -603,7 +603,7 @@ document.addEventListener('keydown', e => {
 function loginScreen() {
   const m = $('main'); $('sync').textContent = '';
   $('tabs').hidden = true;
-  m.innerHTML = `<div class="login"><h1>Pocket Book</h1><p class="muted">Your second brain, and a gym to train the first one. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
+  m.innerHTML = `<div class="login"><div class="pbl big" role="img" aria-label="Pocket Book"></div><p class="muted">Your second brain, and a gym to train the first one. Sign in with the same account you use for MAP to sync between your phone and laptop.</p>
   <form id="lf"><input type="email" name="e" placeholder="Email" autocomplete="username" required style="margin-top:12px"><input type="password" name="p" placeholder="Password (6+ characters)" autocomplete="current-password" required minlength="6" style="margin-top:10px">
   <button class="btn wide" style="margin-top:12px">Sign in</button>
   <div class="row" style="margin-top:8px;justify-content:space-between"><button type="button" class="link" name="up">Create account</button><button type="button" class="link" name="fg">Forgot password?</button></div>
