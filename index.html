@@ -32,6 +32,7 @@
   <button data-view="today"><span>☀</span>Today</button>
   <button data-view="review"><span>↻</span>Review</button>
   <button data-view="gym"><span>✦</span>Gym</button>
+  <button data-view="flags"><span>⚑</span>Flags</button>
   <button data-view="book"><span>❏</span>Book</button>
 </nav>
 <div id="sheet" hidden><div class="sheet-card" role="dialog" aria-modal="true"></div></div>
@@ -42,6 +43,8 @@
 <script src="seed.js"></script>
 <script src="intro.js"></script>
 <script src="rooms.js"></script>
+<script src="flags-data.js"></script>
+<script src="flags.js"></script>
 <script src="app.js"></script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));if(navigator.serviceWorker.controller){let r=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!r){r=1;location.reload()}})}}</script>
 </body>

@@ -180,3 +180,44 @@ body.on-home main{padding:0;max-width:none}
 #intro .page.right{padding:0}
 #intro .page.right img{width:100%;height:100%;object-fit:cover;object-position:50% 40%;display:block}
 @media (prefers-reduced-motion: reduce){.twinkle{animation:none}}
+
+/* ===== Flags ===== */
+.w-map{background-color:#1f4e63;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 1px,transparent 1px 26px),repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 1px,transparent 1px 26px)}
+.w-map .roomname{background:rgba(255,248,230,.88)}
+.frame.flag img{display:block;width:84px;height:65.5px;object-fit:contain;border:5px solid #c9a24c;box-shadow:0 6px 10px -4px rgba(0,0,0,.45);background:#efe6cf}
+.fl{max-width:440px;margin:0 auto;text-align:center}
+.fl-kicker{margin:4px 0;font-weight:700;color:var(--acc)}
+.fl.is-right .fl-kicker{color:var(--good);font-size:20px}
+.fl-flag{margin:12px auto;height:min(52vw,200px);display:flex;justify-content:center;align-items:center}
+.fl-flag.big{height:min(60vw,240px)}
+.fl-flag img{height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 0 1px rgba(31,28,23,.55)) drop-shadow(0 8px 10px rgba(31,28,23,.2))}
+.fl.is-new .fl-flag img{animation:unfurl .7s cubic-bezier(.2,.8,.2,1) both;transform-origin:0 50%}
+.fl.is-right .fl-flag img{animation:flagpop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes unfurl{from{transform:scaleX(.04);opacity:0}to{transform:none;opacity:1}}
+@keyframes flagpop{from{transform:scale(.9)}to{transform:none}}
+.fl-name{font-size:30px;margin-top:16px}
+.fl-where{color:var(--soft);margin-bottom:12px}
+.fl-hook{font:500 18px/1.5 var(--serif);margin:0 auto 18px;max-width:36ch;text-wrap:pretty}
+.fl-note{min-height:1.5em;margin:0 0 6px;font-weight:600;color:var(--warn)}
+.fl-note:empty{display:none}
+.fl-clue{margin:0 0 8px}
+.fl form{display:flex;gap:8px}
+.fl form input{flex:1;min-width:0}
+.fl-sug{min-height:44px;padding-top:8px}
+.fl-sug .chip{font-size:15px;padding:8px 14px;margin:0 3px 6px}
+.fl-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.fl-choices .btn{padding:10px;line-height:1.2}
+.fl-help{display:flex;justify-content:space-between;margin:4px 4px 14px}
+.fl-help .link{padding:8px 0}
+.fl-today{display:flex;gap:14px;align-items:center;width:100%;text-align:left;cursor:pointer}
+.fl-today img{width:92px;height:69px;object-fit:contain;flex:none;filter:drop-shadow(0 0 1px rgba(31,28,23,.6))}
+.fl-today b{display:block;font-size:18px}
+.fl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px 10px}
+.fl-grid button{background:none;border:0;padding:0;cursor:pointer;font-size:13px;font-weight:600;line-height:1.25}
+.fl-grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;margin-bottom:5px;filter:drop-shadow(0 0 1px rgba(31,28,23,.6))}
+.home-flag{position:absolute;z-index:2;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translateX(-50%);white-space:nowrap;border:1px solid rgba(255,233,168,.55);background:rgba(5,9,22,.72);color:#ffe9a8;border-radius:99px;padding:12px 20px;font-weight:700;cursor:pointer;animation:fadein .8s both}
+.home-flag[hidden]{display:none}
+.home.play .home-flag{animation-delay:3.4s}.home.play.late .home-flag{animation-delay:4.6s}
+@keyframes fadein{from{opacity:0}}
+@media (max-height:740px){.w-map.small{display:none}.fl-flag.big{height:min(50vw,190px)}.fl-hook{font-size:17px;margin-bottom:14px}}
+@media (prefers-reduced-motion: reduce){.fl-flag img,.home-flag{animation:none!important}}

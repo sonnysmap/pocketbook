@@ -7,6 +7,7 @@ window.PBRooms = (() => {
     gym:     {name: 'The Gym',          cls: 'w-gym'},
     book:    {name: 'The Library',      cls: 'w-library'},
     journal: {name: 'The Reading Nook', cls: 'w-nook'},
+    flags:   {name: 'The Map Room',     cls: 'w-map'},
   };
   // little paintings of things from the book (viewBox 0 0 120 90)
   const ART = [
@@ -30,7 +31,7 @@ window.PBRooms = (() => {
     const who = c.back.split('\n')[0];
     return `<button class="frame qframe" data-act="view" data-id="${c.id}"><span class="wire"></span><span class="mat"><q>${esc(c.front.replace(/^[“"]|[”"]$/g, ''))}</q><cite>${esc(who)}</cite></span></button>`;
   }
-  function wall(view, cards, day, small) {
+  function wall(view, cards, day, small, own) {
     const r = ROOMS[view]; if (!r) return '';
     const ri = Object.keys(ROOMS).indexOf(view), h = hash(day) % 997 + ri * 5;
     const quotes = [...cards.values()].filter(c => c.deck === 'quotes').sort((a, b) => a.id < b.id ? -1 : 1);
@@ -38,7 +39,7 @@ window.PBRooms = (() => {
     const pool = arts.length >= 2 ? arts : ART;
     const a1 = pool[(h * 2) % pool.length], a2 = pool[(h * 2 + 1) % pool.length];
     const q = quotes.length ? quotes[(hash(day) % 997 + ri * 3) % quotes.length] : null;
-    const frames = small ? [q ? quoteFrame(q) : painting(a1, cards)] : [painting(a1, cards), q ? quoteFrame(q) : '', painting(a2, cards)];
+    const frames = own && own.length ? own : small ? [q ? quoteFrame(q) : painting(a1, cards)] : [painting(a1, cards), q ? quoteFrame(q) : '', painting(a2, cards)];
     return `<section class="wall ${r.cls} ${small ? 'small' : ''}" aria-label="${esc(r.name)}"><div class="rail"></div><div class="frames">${frames.join('')}</div><div class="roomname">${esc(r.name)}</div><div class="baseboard"></div></section>`;
   }
   // parallax: frames drift as you scroll, like walking past them

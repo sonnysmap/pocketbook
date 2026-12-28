@@ -23,7 +23,7 @@ const deckName = id => (DECKS.find(d => d.id === id) || DECKS[0]).name;
 
 /* ---------- state ---------- */
 const cards = new Map(), journal = new Map(), stats = new Map(), meta = new Map();
-let store = null, view = 'home', loaded = {cards:false};
+let store = null, view = 'home', loaded = {cards:false, meta:false};
 let settings = {newPerDay: 10};
 try { Object.assign(settings, JSON.parse(localStorage.getItem('pb-settings') || '{}')); } catch (e) {}
 const saveSettings = () => localStorage.setItem('pb-settings', JSON.stringify(settings));
@@ -103,7 +103,7 @@ function reviewQueue(deck) {
   return [...due, ...mixed];
 }
 function streak() {
-  const days = new Set(); cards.forEach(c => { if (c.last) days.add(c.last); }); stats.forEach(s => days.add(s.day)); journal.forEach((j, d) => { if (j.text || j.answers) days.add(d); });
+  const days = new Set(); cards.forEach(c => { if (c.last) days.add(c.last); }); stats.forEach(s => days.add(s.day)); journal.forEach((j, d) => { if (j.text || j.answers) days.add(d); }); F.days().forEach(d => days.add(d));
   let n = 0, d = today(); if (!days.has(d)) d = addDays(d, -1);
   while (days.has(d)) { n++; d = addDays(d, -1); }
   return n;
@@ -136,6 +136,7 @@ $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSh
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 
 /* ---------- navigation ---------- */
+const F = window.PBFlags;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let walking = null;
 function go(v) {
@@ -147,7 +148,7 @@ function go(v) {
   clearTimeout(walking); m.classList.remove('enter'); m.classList.add('leave');
   walking = setTimeout(() => { m.classList.remove('leave'); render(); window.scrollTo(0, 0); void m.offsetWidth; m.classList.add('enter'); walking = setTimeout(() => m.classList.remove('enter'), 700); }, 170);
 }
-$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.view === 'review') rv = null; if (b.dataset.view === 'gym') gym = null; go(b.dataset.view); } });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { if (b.dataset.view === 'review') rv = null; if (b.dataset.view === 'gym') gym = null; if (b.dataset.view === 'flags') F.enter(); go(b.dataset.view); } });
 let timers = [];
 function stopTimers() { timers.forEach(clearInterval); timers = []; }
 
@@ -156,11 +157,12 @@ function render() {
   const m = $('main');
   if (!loaded.cards) { m.innerHTML = '<p class="empty">Opening your book…</p>'; return; }
   document.body.classList.toggle('on-home', view === 'home');
-  const f = {home: vHome, today: vToday, review: vReview, gym: vGym, book: vBook, journal: vJournal}[view] || vToday;
+  const f = {home: vHome, today: vToday, review: vReview, gym: vGym, book: vBook, journal: vJournal, flags: F.view}[view] || vToday;
   stopTimers();
   f(m);
   const root = view !== 'gym' || !gym;
-  if (root && window.PBRooms) m.insertAdjacentHTML('afterbegin', window.PBRooms.wall(view, cards, today(), view === 'review' && rv && rv.queue[rv.i] && cards.has(rv.queue[rv.i])));
+  const quiz = view === 'flags' && F.quizzing();
+  if (root && window.PBRooms) m.insertAdjacentHTML('afterbegin', window.PBRooms.wall(view, cards, today(), quiz || (view === 'review' && rv && rv.queue[rv.i] && cards.has(rv.queue[rv.i])), view === 'flags' && !quiz ? F.frames() : null));
 }
 // re-render from sync updates, but never while you're typing in the page
 function softRender() { const a = document.activeElement; if (a && $('main').contains(a) && /TEXTAREA|INPUT|SELECT/.test(a.tagName)) return; render(); }
@@ -178,6 +180,11 @@ const PROMPTS = [
 ];
 const promptsFor = day => { const n = [...day].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7); const out = []; let i = n; while (out.length < 3) { const p = PROMPTS[i % PROMPTS.length]; if (!out.includes(p)) out.push(p); i = (i * 1103515245 + 12345) >>> 0; } return out; };
 
+const FLAG_LINE = {recall: 'Name yesterday\'s flag', late: 'Name your last flag', old: 'Name an older flag', new: 'Meet today\'s flag'};
+function flagItem() {
+  const f = F.status(); if (!f) return '';
+  return `<button class="item" data-go="flags"><div class="t">${f.what === 'done' ? '✓ Flags done' : '⚑ ' + FLAG_LINE[f.what]}</div><div class="s">${f.what === 'done' ? f.count + ' of ' + f.total + ' countries. Next one tomorrow.' : f.what === 'new' ? 'One new country a day, under a minute' : 'Then today\'s new one unlocks'}</div></button>`;
+}
 function vToday(m) {
   const q = reviewQueue(); const dueN = [...cards.values()].filter(isDue).length;
   const j = journal.get(today()) || {};
@@ -196,8 +203,9 @@ function vToday(m) {
     <div class="stat"><b>${cards.size}</b><span>cards</span></div>
     <div class="stat"><b>${streak()}</b><span>day streak</span></div>
   </div>
-  <h2>Today's 3 reps</h2>
+  <h2>Today's reps</h2>
   <div class="list">
+    ${flagItem()}
     <button class="item" data-go="review"><div class="t">${q.length ? '↻ Review ' + q.length + ' card' + (q.length === 1 ? '' : 's') : '✓ Reviews done'}</div><div class="s">${q.length ? 'Try to recall before you flip. ' + (dueN ? dueN + ' due, ' : '') + 'about ' + Math.max(1, Math.round(q.length * 0.3)) + ' min' : 'Come back tomorrow, or add new cards'}</div></button>
     <button class="item" data-go="gym"><div class="t">${drilled ? '✓ ' : '✦ '}One memory drill</div><div class="s">${drilled ? 'Done today. Another one never hurts.' : 'Two minutes in the Gym: free recall, word chain, Mozzie mode…'}</div></button>
     <button class="item" data-go="journal"><div class="t">${journaled ? '✓ ' : '✎ '}Write today down</div><div class="s">${journaled ? 'Saved. Future you says thanks.' : esc(promptsFor(today())[0])}</div></button>
@@ -229,10 +237,14 @@ function dailyPick0() {
   return list[n % list.length];
 }
 function firstSentence(t) { const one = t.split('\n')[0]; const m = one.match(/^(.{40,220}?[.!?;:])(\s|$)/); const s = m ? m[1] : one; return s.length > 230 ? s.slice(0, 220).replace(/\s+\S*$/, '') + '…' : s; }
+function homeFlag() { // filled in place, so progress arriving late never restarts the welcome
+  const el = $('homeFlag'); if (!el) return;
+  const f = F.status(); el.hidden = !f || f.what === 'done'; if (!el.hidden) el.textContent = '⚑ ' + FLAG_LINE[f.what];
+}
 function vHome(m) {
   const c = dailyPick();
   const cur = m.querySelector('.home');
-  if (cur && cur.dataset.card === (c ? c.id : '')) return; // sync updates shouldn't restart the welcome
+  if (cur && cur.dataset.card === (c ? c.id : '')) { homeFlag(); return; } // sync updates shouldn't restart the welcome
   const play = !homePlayed && !!c && !calm(); if (c) homePlayed = true;
   const late = !!document.getElementById('intro');
   const q = c && c.deck === 'quotes';
@@ -244,7 +256,9 @@ function vHome(m) {
       ${q ? `<span class="d-body">${esc(c.front)}</span><span class="d-who">${esc(c.back.split('\n')[0])}</span>`
           : `<span class="d-title">${esc(shortTitle(c))}</span><span class="d-body">${esc(firstSentence(c.back))}</span>`}
     </button>` : ''}
+    <button class="home-flag" id="homeFlag" data-go="flags" hidden></button>
   </section>`;
+  homeFlag();
 }
 function snippet(j) { const parts = []; if (j.answers) Object.entries(j.answers).forEach(([q, a]) => { if (a) parts.push(a); }); if (j.text) parts.push(j.text); const s = parts.join(' · '); return s.length > 280 ? s.slice(0, 280) + '…' : s; }
 
@@ -600,7 +614,7 @@ function doImport(el) {
   if (n) closeSheet();
 }
 function doExport() {
-  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()]};
+  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v]))};
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'})); a.download = 'pocket-book-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('menuBtn').addEventListener('click', openMenu);
@@ -608,7 +622,7 @@ $('menuBtn').addEventListener('click', openMenu);
 /* =========================== events =========================== */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-go],[data-rate],[data-drill],[data-deck-f],[data-tag-f]'); if (!t) return;
-  if (t.dataset.go) { if (t.dataset.go === 'review') rv = null; if (t.dataset.go === 'gym') gym = null; go(t.dataset.go); return; }
+  if (t.dataset.go) { if (t.dataset.go === 'review') rv = null; if (t.dataset.go === 'gym') gym = null; if (t.dataset.go === 'flags') F.enter(); go(t.dataset.go); return; }
   if (t.dataset.rate) { rate(+t.dataset.rate); return; }
   if (t.dataset.drill) { gym = {id: t.dataset.drill, step: 0}; if (t.dataset.drill === 'chain') gym.words = shuffle(WORDS).slice(0, 10); render(); window.scrollTo(0, 0); return; }
   if (t.dataset.deckF) { bk.deck = t.dataset.deckF; bk.tag = ''; render(); return; }
@@ -683,8 +697,8 @@ function loginScreen() {
 function start(s) {
   store = s; $('tabs').hidden = false; go(view);
   $('sync').textContent = s.local ? 'On this device' : 'Syncing…';
-  let seedChecked = false, metaLoaded = false;
-  const onErr = e => { console.error(e); if (e && e.code === 'permission-denied') { window.PB_RULES_BLOCKED = true; $('sync').textContent = 'Sync blocked'; flash('Sync is blocked by your Firebase rules. Open ⋯ for the fix.'); loaded.cards = true; render(); } else $('sync').textContent = 'Offline'; };
+  let seedChecked = false, metaLoaded = false, flagSig = null;
+  const onErr = e => { console.error(e); if (e && e.code === 'permission-denied') { window.PB_RULES_BLOCKED = true; $('sync').textContent = 'Sync blocked'; flash('Sync is blocked by your Firebase rules. Open ⋯ for the fix.'); loaded.cards = loaded.meta = true; render(); } else $('sync').textContent = 'Offline'; };
   s.watch(COL.cards, snap => {
     cards.clear(); snap.docs.forEach(d => cards.set(d.id, {id: d.id, ...d.data()}));
     if (!snap.fromCache || snap.docs.length) loaded.cards = true;
@@ -692,7 +706,10 @@ function start(s) {
     if (loaded.cards && !seedChecked && metaLoaded) { seedChecked = true; maybeSeed(); }
     softRender();
   }, onErr);
-  s.watch(COL.meta, snap => { meta.clear(); snap.docs.forEach(d => meta.set(d.id, d.data())); if (!snap.fromCache || snap.docs.length) metaLoaded = true; if (loaded.cards && !seedChecked && metaLoaded) { seedChecked = true; maybeSeed(); } }, onErr);
+  s.watch(COL.meta, snap => { meta.clear(); snap.docs.forEach(d => meta.set(d.id, d.data())); if (!snap.fromCache || snap.docs.length) metaLoaded = true; if (loaded.cards && !seedChecked && metaLoaded) { seedChecked = true; maybeSeed(); }
+    const sig = JSON.stringify([...meta].filter(([k]) => k.startsWith('flag-')).sort()), first = metaLoaded && !loaded.meta; loaded.meta = metaLoaded;
+    if (first || sig !== flagSig) { flagSig = sig; F.refresh(); if (['home', 'today', 'flags'].includes(view)) softRender(); }
+  }, onErr);
   s.watch(COL.journal, snap => { journal.clear(); snap.docs.forEach(d => journal.set(d.id, d.data())); if (view === 'today') softRender(); }, () => {});
   s.watch(COL.stats, snap => { stats.clear(); snap.docs.forEach(d => stats.set(d.id, d.data())); }, () => {});
   setTimeout(() => { if (!loaded.cards) { loaded.cards = true; render(); } }, 6000);
@@ -706,6 +723,9 @@ function maybeSeed() {
   flash('Loaded your Quizlet cards into the book');
   render();
 }
+
+F.init({meta, ready: () => loaded.meta, render: () => { if (view === 'flags') render(); }, today, addDays, esc, shuffle, openSheet,
+  save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
 
 if (localStorage.getItem('pb-mode') === 'local' || !window.PBFB) start(localStore());
 else {
