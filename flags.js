@@ -42,6 +42,8 @@ window.PBFlags = (() => {
     const p = plan(); const late = p.first.length && entry(p.first[0]).on !== ctx.addDays(ctx.today(), -1);
     return {what: late ? 'late' : p.first.length ? 'recall' : p.old.length ? 'old' : p.next ? 'new' : 'done', count: p.count, total: LIST.length};
   }
+  // the drawing to tease on Home: the flag you're about to name (a new one stays a surprise)
+  const peek = () => { if (!art || !ctx.ready()) return ''; const p = plan(), cc = p.first[0] || p.old[0]; return cc ? img(cc, '') : ''; };
   const days = () => learned().flatMap(f => { const e = entry(f.cc); return [e.on, e.last].filter(Boolean); });
 
   /* ---------- drawings ---------- */
@@ -188,12 +190,11 @@ window.PBFlags = (() => {
   function vDone(m, p) {
     const got = learned(), e = ctx.esc, f = p.todays;
     const groups = AREAS.map(a => ({a, all: LIST.filter(x => x.area === a).length, mine: got.filter(x => x.area === a)})).filter(g => g.mine.length);
-    m.innerHTML = `<h1>Flags</h1>
-    ${f ? `<button class="box hl fl-today" data-flag="open" data-cc="${f.cc}">${img(f.cc, '')}<span><b>${e(f.name)}</b><span class="small muted">Today's flag. Tomorrow, name it to unlock the next one.</span></span></button>`
+    m.innerHTML = `    ${f ? `<button class="box hl fl-today" data-flag="open" data-cc="${f.cc}">${img(f.cc, '')}<span><b>${e(f.name)}</b><span class="small muted">Today's flag. Tomorrow, name it to unlock the next one.</span></span></button>`
         : `<div class="box hl">${p.count >= LIST.length ? 'You\'ve met every flag in the world. They\'ll keep coming back so you don\'t lose them.' : 'All done for today.'}</div>`}
-    <p style="margin:14px 0 0"><b>${p.count}</b> of ${LIST.length} countries</p>
+    <p class="fl-count"><b>${p.count}</b> of ${LIST.length} countries</p>
     <div class="progress"><i style="width:${100 * p.count / LIST.length}%"></i></div>
-    ${got.length > 2 ? '<button class="btn ghost wide" data-flag="drill">Practice the ones you have</button>' : ''}
+    ${got.length > 2 ? '<button class="btn plain wide" data-flag="drill">Practice the ones you have</button>' : ''}
     ${groups.map(g => `<h2>${e(g.a)} <span class="muted small">${g.mine.length} of ${g.all}</span></h2><div class="fl-grid">${g.mine.map(x => `<button data-flag="open" data-cc="${x.cc}">${img(x.cc, '')}<span>${e(x.name)}</span></button>`).join('')}</div>`).join('')}`;
   }
   function vDrillEnd(m) {
@@ -203,12 +204,6 @@ window.PBFlags = (() => {
   function open(cc) {
     ctx.openSheet(`<div class="row"><span class="grow"></span><button class="icon" data-act="close" aria-label="Close">✕</button></div><section class="fl">${card(BY.get(cc))}</section>`);
   }
-  // your newest flags, framed for the wall (never while there's something to name)
-  function frames() {
-    if (!art) return [];
-    return learned().sort((a, b) => entry(b.cc).on < entry(a.cc).on ? -1 : 1).slice(0, 3).map(f => `<button class="frame painting flag" data-flag="open" data-cc="${f.cc}"><span class="wire"></span>${img(f.cc, '')}<span class="plaque">${ctx.esc(f.name)}</span></button>`);
-  }
-
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-flag]'); if (!b || !ctx) return;
     const cc = b.dataset.cc, t = ctx.today();
@@ -230,5 +225,5 @@ window.PBFlags = (() => {
   const enter = () => { drill = null; if (ui && (ui.kind === 'drill' || ui.phase === 'right' || ui.kind === 'old' && ui.phase === 'shown')) ui = null; };
   // a synced change from another device may already have answered the question on screen
   const refresh = () => { if (ui && ui.phase === 'ask' && ui.kind !== 'drill') { const e = entry(ui.cc); if (!e || e.due > ctx.today()) ui = null; } };
-  return {init: c => { ctx = c; }, view, status, days, frames, quizzing, enter, refresh, read};
+  return {init: c => { ctx = c; }, view, status, days, peek, preload: loadArt, quizzing, enter, refresh, read};
 })();

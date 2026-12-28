@@ -8,6 +8,6 @@
   const finish = () => { timers.forEach(clearTimeout); el.classList.add('open', 'enter'); setTimeout(() => el.remove(), 650); };
   el.addEventListener('click', finish);
   timers.push(setTimeout(() => el.classList.add('open'), 350));
-  timers.push(setTimeout(() => el.classList.add('enter'), 1750));
-  timers.push(setTimeout(() => el.remove(), 2450));
+  timers.push(setTimeout(() => el.classList.add('enter'), 1450));
+  timers.push(setTimeout(() => el.remove(), 2150));
 })();

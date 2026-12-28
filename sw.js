@@ -1,5 +1,5 @@
-const V='pb-0b9ee3f306';const FILES=["./", "index.html", "style.css", "app.js", "config.js", "lock.js", "vendor.js", "seed.js", "intro.js", "rooms.js", "flags-data.js", "flags.js", "flags.json", "manifest.webmanifest", "home.jpg", "icon-192-v3.png", "icon-512-v3.png", "icon-maskable-v3.png", "apple-touch-icon-v3.png", "fonts/figtree.woff2"];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+const V='pb-780a666761';const FILES=["./", "index.html", "style.css", "app.js", "config.js", "lock.js", "vendor.js", "seed.js", "intro.js", "art.js", "flags-data.js", "flags.js", "flags.json", "manifest.webmanifest", "home.jpg", "icon-192-v3.png", "icon-512-v3.png", "icon-maskable-v3.png", "apple-touch-icon-v3.png", "fonts/figtree.woff2", "fonts/gloock.woff2"];
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
  e.respondWith(caches.open(V).then(async c=>{const hit=await c.match(r,{ignoreSearch:true})||(r.mode==='navigate'?await c.match('index.html'):null);
