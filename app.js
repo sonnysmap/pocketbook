@@ -273,7 +273,7 @@ function dailyPick0() {
 }
 function firstSentence(t) { const one = t.split('\n')[0]; const m = one.match(/^(.{40,220}?[.!?;:])(\s|$)/); const s = m ? m[1] : one; return s.length > 230 ? s.slice(0, 220).replace(/\s+\S*$/, '') + '…' : s; }
 function vHome(m) {
-  const idea = P.idea(), c = idea ? {id: 'new-' + idea.id, deck: 'ideas', front: idea.title, back: idea.hook} : P.status() || !loaded.meta ? dailyPick() : null; // the new idea, or one from the book once they run out
+  const idea = P.lead(), c = idea ? {id: 'new-' + idea.id, deck: 'ideas', front: idea.title, back: idea.hook} : P.status() || !loaded.meta ? dailyPick() : null; // the new idea or tonight's dinner, or one from the book once they run out
   const cur = m.querySelector('.home'), page = $('todayPage');
   if (cur && page && cur.dataset.card === (c ? c.id : '')) { page.innerHTML = todayHtml(); return; } // sync updates shouldn't restart the welcome
   let seen = null; try { seen = localStorage.getItem('pb-welcomed'); } catch (e) {}
@@ -284,7 +284,7 @@ function vHome(m) {
   m.innerHTML = `<section class="home ${play ? 'play' : 'still'} ${late ? 'late' : ''}" data-card="${c ? c.id : ''}">
     <div class="scene" aria-hidden="true"><img src="home.jpg" alt=""><div class="twinkle"></div></div>
     <h1 class="welcome">WELCOME LEARNER</h1>
-    ${c ? `<button class="daily ${q ? 'is-quote' : ''} ${long ? 'long' : ''}" ${idea ? 'data-go="daily" data-part="idea"' : `data-act="view" data-id="${c.id}"`}>
+    ${c ? `<button class="daily ${q ? 'is-quote' : ''} ${long ? 'long' : ''}" ${idea ? `data-go="daily" data-part="${idea.part}"` : `data-act="view" data-id="${c.id}"`}>
       ${q ? `<span class="d-title">${esc(c.front)}</span><span class="d-body">${esc(c.back.split('\n')[0])}</span>`
           : `<span class="d-title">${esc(title)}</span><span class="d-body">${esc(idea ? idea.hook : firstSentence(c.back))}</span>`}
     </button>` : ''}
@@ -658,7 +658,7 @@ function openMenu() {
   <textarea id="impText" style="margin-top:8px" placeholder="term||definition##term||definition"></textarea>
   <div class="row" style="margin-top:6px"><input type="text" id="impSep" value="||" style="width:80px" aria-label="Between term and definition"><input type="text" id="impRow" value="##" style="width:80px" aria-label="Between rows"><input type="text" id="impTag" placeholder="Tag (optional)" class="grow" style="width:auto"></div>
   <button class="btn wide" style="margin-top:8px" data-act="import">Import</button></details>
-  <details class="why"><summary>Backup</summary><p class="small muted">Saves every card, journal entry, score, flag and dilemma to a file.</p><button class="btn sm plain" data-act="export">Download everything</button></details>
+  <details class="why"><summary>Backup</summary><p class="small muted">Saves every card, journal entry, score, flag, dilemma and dinner to a file.</p><button class="btn sm plain" data-act="export">Download everything</button></details>
   ${window.PB_RULES_BLOCKED ? rulesHelp() : ''}
   <p class="small muted" style="margin-top:20px">Your data lives in your own Firebase, next to MAP.</p>`, el => {
     lockSettings(el);
@@ -693,7 +693,7 @@ function doImport(el) {
   if (n) closeSheet();
 }
 function doExport() {
-  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v])), ideas: P.export().ideas, dilemmas: P.export().dilemmas, days: [...activeDays()].sort()};
+  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v])), ideas: P.export().ideas, dilemmas: P.export().dilemmas, guests: P.export().guests, days: [...activeDays()].sort()};
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'})); a.download = 'pocket-book-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('menuBtn').addEventListener('click', openMenu);
@@ -806,7 +806,7 @@ function maybeSeed() {
 F.init({meta, ready: () => loaded.meta, render: () => { if (view === 'flags' || view === 'daily') render(); else if (view === 'home') softRender(); }, today, addDays, esc, shuffle, openSheet,
   save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
 
-P.init({cards, meta, ready: () => loaded.meta && (meta.has('seed') || cards.size >= 20 || !!window.PB_RULES_BLOCKED), render: () => { if (view === 'daily') render(); }, today, addDays, shortDate, esc, openSheet, flash, schedule, saveCard, patchCard, shortTitle, askFor, deckName, leave,
+P.init({cards, meta, ready: () => loaded.meta && (meta.has('seed') || cards.size >= 20 || !!window.PB_RULES_BLOCKED), render: () => { if (view === 'daily') render(); }, today, addDays, shortDate, esc, openSheet, flash, schedule, saveCard, patchCard, shortTitle, askFor, deckName, leave, closeSheet,
   dropCard: id => { cards.delete(id); w(store.del(COL.cards + '/' + id)); },
   save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
 
