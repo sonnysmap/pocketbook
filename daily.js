@@ -1,11 +1,12 @@
 // The Daily Page: the day's flag, one new idea, one card recalled from the book, and a dilemma.
+// While a thinker is staying for the week (guests.js), dinner takes the new idea's place. When an old guest drops by, their visit takes the recall's.
 // Nothing here piles up. Whatever wasn't finished yesterday is simply what today offers.
 // Progress lives in pb_meta:
 //   idea-<id> {on: day seen, kept}      dil-<id> {log: [{day, side: 0 | 1, moved: the other side won them over}]}
 //   page {day, old: card recalled that day, got: 'yes' | 'some' | 'no'}
 window.PBDaily = (() => {
   const IDEAS = window.PB_IDEAS || [], DILS = window.PB_DILEMMAS || [];
-  const F = window.PBFlags, A = window.PBArt;
+  const F = window.PBFlags, A = window.PBArt, G = window.PBGuests;
   const AGAIN = 28; // days before a dilemma can come back
   let ctx = null;   // {cards, meta, ready, save, render, …} from app.js
   let ui = null;    // {day, part: the part on screen, look: they went back to it on purpose, old, shown, attempt, fresh: animate once}
@@ -18,16 +19,17 @@ window.PBDaily = (() => {
   const cardId = i => 'd-' + i.id;
   function inBook(i) { const n = norm(i.title); return ctx.cards.has(cardId(i)) || [...ctx.cards.values()].some(c => c.deck === 'ideas' && norm(c.front).includes(n)); }
   function idea() {
-    if (!ctx.ready()) return null;
+    if (!ctx.ready() || G.dinner()) return null;
     return IDEAS.find(i => (seen(i.id) || {}).on === ctx.today()) || IDEAS.find(i => !seen(i.id) && !inBook(i)) || null;
   }
+  const ideaToday = () => IDEAS.some(i => (seen(i.id) || {}).on === ctx.today());
   const page = () => { const p = ctx.meta.get('page'); return p && p.day === ctx.today() ? p : null; };
   function old() { // a card to pull from memory: one that's due if there is one, otherwise any. Nothing seen in the last week: Practice covers those
     const t = ctx.today(), p = page();
     if (p) return ctx.cards.get(p.old) || null;
     if (ui && ui.old && ctx.cards.has(ui.old)) return ctx.cards.get(ui.old);
     const recent = new Set(IDEAS.filter(i => (seen(i.id) || {}).on >= ctx.addDays(t, -1)).map(cardId)); // too new to be a memory
-    const all = [...ctx.cards.values()].filter(c => c.back && c.back.length <= 700 && !(c.last > ctx.addDays(t, -7)) && !recent.has(c.id)).sort((a, b) => a.id < b.id ? -1 : 1);
+    const all = [...ctx.cards.values()].filter(c => c.back && c.back.length <= 700 && !(c.last > ctx.addDays(t, -7)) && !recent.has(c.id) && !G.fresh(c.id)).sort((a, b) => a.id < b.id ? -1 : 1);
     const due = all.filter(c => c.due && c.due <= t).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
     return due[0] || all[hash(t) % (all.length || 1)] || null;
   }
@@ -41,9 +43,11 @@ window.PBDaily = (() => {
   }
   function parts() {
     const f = F.status(); if (!ctx.ready() || !f) return null;
-    const i = idea(), o = old(), d = dilemma(), t = ctx.today(), out = [{id: 'flag', name: 'Flag', left: 'your flag', done: f.what === 'done' && !(ui && ui.part === 'flag' && F.busy())}];
+    const i = idea(), dn = G.dinner(), v = G.visit(), o = !v && old(), d = dilemma(), t = ctx.today(), out = [{id: 'flag', name: 'Flag', left: 'your flag', done: f.what === 'done' && !(ui && ui.part === 'flag' && F.busy())}];
     if (i) out.push({id: 'idea', name: 'New idea', left: 'a new idea', done: !!seen(i.id)});
-    if (o || page()) out.push({id: 'old', name: 'Recall', left: 'a card to recall', done: !!page()});
+    if (dn) out.push({id: 'dinner', name: 'Dinner', left: dn.g ? 'dinner with ' + dn.g.short : 'a dinner guest to pick', done: dn.done});
+    if (v) out.push({id: 'visit', name: 'Visit', left: 'a visit from ' + v.g.short, done: v.done});
+    else if (o || page()) out.push({id: 'old', name: 'Recall', left: 'a card to recall', done: !!page()});
     if (d) out.push({id: 'dilemma', name: 'Dilemma', left: 'a dilemma', done: (lastOf(d.id) || {}).day === t});
     return out;
   }
@@ -52,10 +56,10 @@ window.PBDaily = (() => {
   function status() {
     const p = parts(); if (!p) return null;
     const left = p.filter(x => !x.done), done = !left.length;
-    return {done, started: left.length < p.length, line: done ? 'Done. Tap to look back at it.' : left.length === p.length ? cap(join(p.filter(x => x.id !== 'old').map(x => x.left.replace('your', 'a').replace('a new', 'an')))) + '. About 2 min' : cap(join(left.map(x => x.left))) + ' to go'};
+    return {done, started: left.length < p.length, line: done ? 'Done. Tap to look back at it.' : left.length === p.length ? cap(join(p.filter(x => x.id !== 'old' && x.id !== 'visit').map(x => x.left.replace('your', 'a').replace('a new', 'an')))) + '. About 2 min' : cap(join(left.map(x => x.left))) + ' to go'};
   }
-  const days = () => [...ctx.meta].flatMap(([k, v]) => k.startsWith('idea-') ? [v.on] : k.startsWith('dil-') ? (v.log || []).map(l => l.day) : k === 'page' ? [v.day] : []).filter(Boolean);
-  const dump = () => { const of = p => Object.fromEntries([...ctx.meta].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v])); return {ideas: of('idea-'), dilemmas: of('dil-')}; };
+  const days = () => [...ctx.meta].flatMap(([k, v]) => k.startsWith('idea-') ? [v.on] : k.startsWith('dil-') ? (v.log || []).map(l => l.day) : k === 'page' ? [v.day] : []).filter(Boolean).concat(G.days());
+  const dump = () => { const of = p => Object.fromEntries([...ctx.meta].filter(([k]) => k.startsWith(p)).map(([k, v]) => [k.slice(p.length), v])); return {ideas: of('idea-'), dilemmas: of('dil-'), guests: of('guest-')}; };
 
   /* ---------- screens ---------- */
   function enter(part) { F.enter(); ui = {day: ctx.today(), part: part || '', look: !!part}; }
@@ -67,7 +71,7 @@ window.PBDaily = (() => {
     if (ui.part !== 'end' && (!now || now.done && !ui.look)) { const n = list.find(x => !x.done); ui.part = n ? n.id : 'end'; ui.look = false; ui.fresh = true; now = n; }
     if (ui.part === 'old' && !ui.old) ui.old = (old() || {}).id;
     m.innerHTML = `<nav class="dp-strip" aria-label="Parts of today's page">${list.map(x => `<button class="${x.done ? 'done' : ''} ${x === now ? 'now' : ''}" data-daily="part" data-part="${x.id}" ${x === now ? 'aria-current="step"' : ''}><span>${A.icon(x.done ? 'check' : x.id)}</span>${x.name}${x.done ? '<i class="sr">, done</i>' : ''}</button>`).join('')}</nav><div class="dp ${ui.fresh ? 'fresh' : ''}" id="dp"></div>`;
-    ({flag: vFlag, idea: vIdea, old: vOld, dilemma: vDilemma, end: vEnd})[ui.part](m.lastElementChild, list);
+    ({flag: vFlag, idea: vIdea, dinner: (m, l) => G.vDinner(m, ui, () => nextBtn(l)), visit: (m, l) => G.vVisit(m, ui, () => nextBtn(l)), old: vOld, dilemma: vDilemma, end: vEnd})[ui.part](m.lastElementChild, list);
   }
   const nextBtn = list => { const n = list.find(x => !x.done && x.id !== ui.part); return `<button class="btn wide" data-daily="next">${n ? 'Next: ' + n.left : 'Finish the page'}</button>`; };
 
@@ -138,10 +142,12 @@ window.PBDaily = (() => {
     m.innerHTML = `<div class="dp-end"><h1>That's today's page</h1><p class="muted">The next one opens tomorrow. If you miss a day, it waits.</p>
     ${f ? row('flag', f.img, e(f.name), 'Tomorrow you name it to get the next one') : ''}
     ${i && seen(i.id) ? row('idea', A.icon('idea'), e(i.title), ctx.cards.has(cardId(i)) ? 'Kept in your book' : 'You let it go. Tap to keep it after all', 'n') : ''}
+    ${G.rows(row)}
     ${c ? row('old', A.icon('old'), e(ctx.shortTitle(c)), GOT[p.got][0] + (c.due ? '. Back ' + (c.due <= ctx.today() ? 'in today\'s review' : 'on ' + e(ctx.shortDate(c.due))) : ''), 'g') : ''}
     ${l && l.day === ctx.today() ? row('dilemma', A.icon('dilemma'), e(d.title), 'You\'re at: ' + e(d.sides[stance(l)].label), 's' + stance(l)) : ''}
     <button class="btn wide" data-daily="leave">Done</button>
-    ${n ? `<p class="dp-all"><button class="link" data-daily="sides">Every dilemma you've answered (${n})</button></p>` : ''}</div>`;
+    ${n ? `<p class="dp-all"><button class="link" data-daily="sides">Every dilemma you've answered (${n})</button></p>` : ''}
+    ${G.met() ? `<p class="dp-all"><button class="link" data-daily="guests">Everyone you've had to dinner (${G.met()})</button></p>` : ''}</div>`;
   }
   function sides() {
     const e = ctx.esc, list = DILS.filter(d => log(d.id).length).sort((a, b) => lastOf(a.id).day < lastOf(b.id).day ? 1 : -1);
@@ -163,10 +169,17 @@ window.PBDaily = (() => {
       case 'unmove': ui.look = true; setLast(dilemma().id, {moved: null}); break;
       case 'sides': sides(); return;
       case 'leave': ctx.leave(); return;
+      default: if (G.act(b, ui)) return; // it opened a sheet, so the page stays as it is
     }
     if (document.activeElement) document.activeElement.blur();
     ctx.render(); ui.drop = ui.enter = ui.fresh = false; scrollTo(0, 0);
   });
 
-  return {init: c => { ctx = c; }, view, enter, idea, status, days, export: dump};
+  // the headline on Home: tonight's dinner, or the new idea
+  function lead() {
+    const n = ctx.ready() && G.lead(); if (n) return n;
+    const i = idea(); return i && {id: i.id, part: 'idea', title: i.title, hook: i.hook};
+  }
+
+  return {init: c => { ctx = c; G.init({...c, ideaToday, recalled: () => !!page()}); }, view, enter, lead, status, days, export: dump};
 })();
