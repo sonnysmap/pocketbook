@@ -92,6 +92,9 @@ window.PBFlags = (() => {
     if (p.old.length) return (ui = ask(p.old[0], 'old'));
     return null;
   }
+  // for the Daily Page: a question still on screen, and the flag met today
+  const busy = () => !!ui;
+  const todays = () => { const f = ctx.ready() && plan().todays; return f && art ? {name: f.name, img: img(f.cc, ''), html: card(f)} : null; };
   const quizzing = () => !!(ctx && ctx.ready() && art && (current() || drill || plan().next));
 
   function view(m) {
@@ -225,5 +228,5 @@ window.PBFlags = (() => {
   const enter = () => { drill = null; if (ui && (ui.kind === 'drill' || ui.phase === 'right' || ui.kind === 'old' && ui.phase === 'shown')) ui = null; };
   // a synced change from another device may already have answered the question on screen
   const refresh = () => { if (ui && ui.phase === 'ask' && ui.kind !== 'drill') { const e = entry(ui.cc); if (!e || e.due > ctx.today()) ui = null; } };
-  return {init: c => { ctx = c; }, view, status, days, peek, preload: loadArt, quizzing, enter, refresh, read};
+  return {init: c => { ctx = c; }, view, status, days, peek, preload: loadArt, quizzing, busy, todays, enter, refresh, read};
 })();

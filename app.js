@@ -104,7 +104,7 @@ function reviewQueue(deck) {
   return [...due, ...mixed];
 }
 function activeDays() {
-  const days = new Set([...meta.keys()].filter(k => k.startsWith('day-')).map(k => k.slice(4))); cards.forEach(c => { if (c.last) days.add(c.last); }); stats.forEach(s => days.add(s.day)); journal.forEach((j, d) => { if (snippet(j)) days.add(d); }); F.days().forEach(d => days.add(d));
+  const days = new Set([...meta.keys()].filter(k => k.startsWith('day-')).map(k => k.slice(4))); cards.forEach(c => { if (c.last) days.add(c.last); }); stats.forEach(s => days.add(s.day)); journal.forEach((j, d) => { if (snippet(j)) days.add(d); }); F.days().concat(P.days()).forEach(d => days.add(d));
   return days;
 }
 // Days you showed up, kept for good: one tiny doc per day (pb_meta/day-<date>), so the total only ever goes up.
@@ -143,9 +143,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet'
 
 /* ---------- navigation ---------- */
 // Three tabs, each a room with its own color. Everything else opens on top of the tab you came from.
-const F = window.PBFlags, A = window.PBArt;
+const F = window.PBFlags, A = window.PBArt, P = window.PBDaily;
 const TABS = {home: 'sky', practice: 'red', library: 'blue'};
-const SUBS = {review: 'red', drill: 'red', shelf: 'blue', flags: 'blue', journal: 'blue'};
+const SUBS = {daily: 'sky', review: 'red', drill: 'red', shelf: 'blue', flags: 'blue', journal: 'blue'};
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const place = d => ({v: view, tab, deck: bk.deck, day: jDay, d});
 let tab = 'home', here = null;
@@ -174,12 +174,14 @@ window.addEventListener('popstate', e => {
   if (v === 'shelf') { bk.deck = p.deck || 'all'; bk.tag = ''; }
   if (v === 'journal') jDay = p.day || null;
   if (v === 'flags') F.enter();
+  if (v === 'daily') P.enter();
   here = p; if (v in SUBS && p.tab in TABS) tab = p.tab;
   go(v, true);
 });
 function open(v, o = {}) { // start something fresh
   if (v === 'review') rv = null;
   if (v === 'flags') F.enter();
+  if (v === 'daily') P.enter(o.part);
   if (v === 'journal') jDay = null;
   if (v === 'shelf') bk = {deck: o.deck || 'all', q: '', tag: ''};
   go(v);
@@ -199,7 +201,7 @@ function frameUp() { // colors, header and tab bar for the current view
   document.querySelector('meta[name=theme-color]').content = THEME[room];
   document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.view === tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('back').hidden = !sub; $('hbar').hidden = true; $('hcount').textContent = '';
-  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'flags' ? 'Flags' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
+  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'flags' ? 'Flags' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
 }
 function headBar(done, total, text) { $('hbar').hidden = false; $('hbar').firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + '%'; $('hcount').textContent = text || ''; }
 function render() {
@@ -210,7 +212,7 @@ function render() {
   if (view === 'drill' && !gym) { view = 'practice'; frameUp(); }
   if (view in TABS) { ({home: vHome, practice: vPractice, library: vLibrary})[view](m); return; }
   m.innerHTML = '<section class="page"></section>';
-  ({review: vReview, drill: vDrill, shelf: vShelf, flags: F.view, journal: vJournal})[view](m.firstElementChild);
+  ({review: vReview, drill: vDrill, shelf: vShelf, daily: P.view, flags: F.view, journal: vJournal})[view](m.firstElementChild);
 }
 // re-render from sync updates, but never while you're typing in the page
 function softRender() { const a = document.activeElement; if (a && $('main').contains(a) && /TEXTAREA|INPUT|SELECT/.test(a.tagName)) return; render(); }
@@ -228,11 +230,10 @@ const PROMPTS = [
 ];
 const promptsFor = day => { const n = [...day].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7); const out = []; let i = n; while (out.length < 3) { const p = PROMPTS[i % PROMPTS.length]; if (!out.includes(p)) out.push(p); i = (i * 1103515245 + 12345) >>> 0; } return out; };
 
-const FLAG_LINE = {recall: 'Yesterday\'s. A new one is next.', late: 'Your last one. A new one is next.', old: 'An older one, to keep it fresh', new: 'One new country a day'};
 const minutes = n => Math.max(1, Math.round(n * 0.3));
 function steps() { // today's few things, in order; the first undone one is offered up front
-  const q = reviewQueue().length, f = F.status(), j = journal.get(today()) || {}, out = [];
-  if (f) out.push({go: 'flags', icon: 'flag', done: f.what === 'done', title: f.what === 'done' ? 'Flag of the day' : f.what === 'new' ? 'Meet today\'s flag' : 'Name this flag', sub: f.what === 'done' ? f.count + ' of ' + f.total + ' countries' : FLAG_LINE[f.what], cta: f.what === 'new' ? 'Show me' : 'Answer', art: F.peek()});
+  const q = reviewQueue().length, p = P.status(), j = journal.get(today()) || {}, out = [];
+  if (p) out.push({go: 'daily', icon: 'page', done: p.done, title: p.done ? 'Today\'s page' : p.started ? 'Finish today\'s page' : 'Open today\'s page', sub: p.line, cta: p.started ? 'Continue' : 'Open', art: p.started ? '' : F.peek()});
   out.push({go: 'review', icon: 'cards', done: !q, title: q ? 'Review ' + q + ' card' + (q === 1 ? '' : 's') : 'Cards reviewed', sub: q ? 'About ' + minutes(q) + ' min' : 'Nothing due until tomorrow', cta: 'Start'});
   const d = todaysDrill();
   out.push({drill: d.id, icon: d.id, done: [...stats.values()].some(s => s.day === today()), title: d.name, sub: d.sub, cta: 'Try it'});
@@ -249,7 +250,7 @@ function todayHtml() {
   const memory = old.length ? old[Math.floor(Date.now() / 864e5) % old.length] : null;
   return `<div class="day-head"><h2>${esc(longDate(today()))}</h2>${tally ? `<b class="tally">${tally}</b>` : ''}</div>
   ${next ? `<button class="next ${next.art ? 'has-art' : ''}" ${to(next)}>${next.art ? `<span class="next-art">${next.art}</span>` : `<span class="next-icon">${A.icon(next.icon)}</span>`}<span class="next-text"><b>${esc(next.title)}</b><small>${esc(next.sub)}</small></span><span class="pill">${next.cta}</span></button>`
-    : `<div class="next all-done"><span class="next-icon">${A.icon('check')}</span><span class="next-text"><b>That's today done</b><small>Come back tomorrow for a new flag and a new idea.</small></span></div>`}
+    : `<div class="next all-done"><span class="next-icon">${A.icon('check')}</span><span class="next-text"><b>That's today done</b><small>Come back tomorrow for a new page.</small></span></div>`}
   <div class="steps">${list.filter(x => x !== next).map(x => `<button class="step ${x.done ? 'done' : ''}" ${to(x)}><span class="step-icon">${A.icon(x.done ? 'check' : x.icon)}</span><span><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button>`).join('')}</div>
   <div class="week" role="img" aria-label="Days you showed up this week">${week}</div>
   ${memory ? `<button class="memory" data-act="open-day" data-day="${memory[0]}"><small>You wrote this on ${esc(shortDate(memory[0]))}</small><span>${esc(snippet(memory[1]))}</span></button>` : ''}`;
@@ -272,20 +273,20 @@ function dailyPick0() {
 }
 function firstSentence(t) { const one = t.split('\n')[0]; const m = one.match(/^(.{40,220}?[.!?;:])(\s|$)/); const s = m ? m[1] : one; return s.length > 230 ? s.slice(0, 220).replace(/\s+\S*$/, '') + '…' : s; }
 function vHome(m) {
-  const c = dailyPick();
+  const idea = P.idea(), c = idea ? {id: 'new-' + idea.id, deck: 'ideas', front: idea.title, back: idea.hook} : P.status() || !loaded.meta ? dailyPick() : null; // the new idea, or one from the book once they run out
   const cur = m.querySelector('.home'), page = $('todayPage');
   if (cur && page && cur.dataset.card === (c ? c.id : '')) { page.innerHTML = todayHtml(); return; } // sync updates shouldn't restart the welcome
   let seen = null; try { seen = localStorage.getItem('pb-welcomed'); } catch (e) {}
   const play = !homePlayed && !!c && !calm() && seen !== today(); // the full welcome plays once a day
   if (c) { homePlayed = true; try { localStorage.setItem('pb-welcomed', today()); } catch (e) {} }
   const late = !!document.getElementById('intro');
-  const q = c && c.deck === 'quotes', long = c && (q ? c.front.length > 110 : shortTitle(c).length > 26);
+  const q = c && c.deck === 'quotes', title = c && (idea ? idea.title : shortTitle(c)), long = c && (q ? c.front.length > 110 : title.length > 26);
   m.innerHTML = `<section class="home ${play ? 'play' : 'still'} ${late ? 'late' : ''}" data-card="${c ? c.id : ''}">
     <div class="scene" aria-hidden="true"><img src="home.jpg" alt=""><div class="twinkle"></div></div>
     <h1 class="welcome">WELCOME LEARNER</h1>
-    ${c ? `<button class="daily ${q ? 'is-quote' : ''} ${long ? 'long' : ''}" data-act="view" data-id="${c.id}">
+    ${c ? `<button class="daily ${q ? 'is-quote' : ''} ${long ? 'long' : ''}" ${idea ? 'data-go="daily" data-part="idea"' : `data-act="view" data-id="${c.id}"`}>
       ${q ? `<span class="d-title">${esc(c.front)}</span><span class="d-body">${esc(c.back.split('\n')[0])}</span>`
-          : `<span class="d-title">${esc(shortTitle(c))}</span><span class="d-body">${esc(firstSentence(c.back))}</span>`}
+          : `<span class="d-title">${esc(title)}</span><span class="d-body">${esc(idea ? idea.hook : firstSentence(c.back))}</span>`}
     </button>` : ''}
   </section><section class="page ${play ? 'play' : ''} ${late ? 'late' : ''}" id="todayPage">${todayHtml()}</section>`;
   setTimeout(F.preload, late ? 3000 : 600);
@@ -296,6 +297,7 @@ function snippet(j) { const parts = []; if (j.answers) Object.entries(j.answers)
 let rv = null; // {queue, i, shown, attempt, done, deck}
 function startReview(deck) { const qq = reviewQueue(deck); rv = {queue: qq.map(c => c.id), i: 0, shown: false, attempt: '', done: 0, total: qq.length, deck}; }
 const cramChips = () => DECKS.filter(d => [...cards.values()].some(c => c.deck === d.id)).map(d => `<button class="chip big" data-act="cram" data-deck="${d.id}">${d.name}</button>`).join('');
+const askFor = c => c.deck === 'quotes' ? 'Who said it? Where is it from?' : c.deck === 'music' ? 'How does it go? First line, hook, beat…' : c.deck === 'me' ? 'Picture it. What comes back?' : 'Explain it like you would in a conversation.';
 function vReview(m) {
   if (!rv) startReview(null);
   const id = rv.queue[rv.i]; const c = id && cards.get(id);
@@ -310,7 +312,7 @@ function vReview(m) {
   }
   const left = rv.queue.length - rv.i;
   const q = c.deck === 'quotes';
-  const prompt = q ? 'Who said it? Where is it from?' : c.deck === 'music' ? 'How does it go? First line, hook, beat…' : c.deck === 'me' ? 'Picture it. What comes back?' : 'Explain it like you would in a conversation.';
+  const prompt = askFor(c);
   const preview = [1, 2, 3, 4].map(r => ivlLabel(schedule(c, r).ivl));
   headBar(rv.done, Math.max(rv.total, rv.done + left), left + ' left');
   const art = A.forCard(c);
@@ -656,7 +658,7 @@ function openMenu() {
   <textarea id="impText" style="margin-top:8px" placeholder="term||definition##term||definition"></textarea>
   <div class="row" style="margin-top:6px"><input type="text" id="impSep" value="||" style="width:80px" aria-label="Between term and definition"><input type="text" id="impRow" value="##" style="width:80px" aria-label="Between rows"><input type="text" id="impTag" placeholder="Tag (optional)" class="grow" style="width:auto"></div>
   <button class="btn wide" style="margin-top:8px" data-act="import">Import</button></details>
-  <details class="why"><summary>Backup</summary><p class="small muted">Saves every card, journal entry, score and flag to a file.</p><button class="btn sm plain" data-act="export">Download everything</button></details>
+  <details class="why"><summary>Backup</summary><p class="small muted">Saves every card, journal entry, score, flag and dilemma to a file.</p><button class="btn sm plain" data-act="export">Download everything</button></details>
   ${window.PB_RULES_BLOCKED ? rulesHelp() : ''}
   <p class="small muted" style="margin-top:20px">Your data lives in your own Firebase, next to MAP.</p>`, el => {
     lockSettings(el);
@@ -691,7 +693,7 @@ function doImport(el) {
   if (n) closeSheet();
 }
 function doExport() {
-  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v])), days: [...activeDays()].sort()};
+  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v])), ideas: P.export().ideas, dilemmas: P.export().dilemmas, days: [...activeDays()].sort()};
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'})); a.download = 'pocket-book-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('menuBtn').addEventListener('click', openMenu);
@@ -699,7 +701,7 @@ $('menuBtn').addEventListener('click', openMenu);
 /* =========================== events =========================== */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-go],[data-shelf],[data-rate],[data-drill],[data-tag-f]'); if (!t) return;
-  if (t.dataset.go) { open(t.dataset.go); return; }
+  if (t.dataset.go) { open(t.dataset.go, {part: t.dataset.part}); return; }
   if (t.dataset.shelf) { open('shelf', {deck: t.dataset.shelf}); return; }
   if (t.dataset.rate) { rate(+t.dataset.rate); return; }
   if (t.dataset.drill) { startDrill(t.dataset.drill); return; }
@@ -784,8 +786,8 @@ function start(s) {
     softRender();
   }, onErr);
   s.watch(COL.meta, snap => { meta.clear(); snap.docs.forEach(d => meta.set(d.id, d.data())); if (!snap.fromCache || snap.docs.length) metaLoaded = true; if (loaded.cards && !seedChecked && metaLoaded) { seedChecked = true; maybeSeed(); }
-    const sig = JSON.stringify([...meta].filter(([k]) => /^(flag|day)-/.test(k)).sort()), first = metaLoaded && !loaded.meta; loaded.meta = metaLoaded;
-    if (first || sig !== flagSig) { flagSig = sig; F.refresh(); if (['home', 'library', 'flags'].includes(view)) softRender(); }
+    const sig = JSON.stringify([...meta].filter(([k]) => /^(flag|day|idea|dil)-|^page$/.test(k)).sort()), first = metaLoaded && !loaded.meta; loaded.meta = metaLoaded;
+    if (first || sig !== flagSig) { flagSig = sig; F.refresh(); if (['home', 'library', 'flags', 'daily'].includes(view)) softRender(); }
   }, onErr);
   s.watch(COL.journal, snap => { journal.clear(); snap.docs.forEach(d => journal.set(d.id, d.data())); if (view === 'home') softRender(); }, () => {});
   s.watch(COL.stats, snap => { stats.clear(); snap.docs.forEach(d => stats.set(d.id, d.data())); if (view === 'home') softRender(); }, () => {});
@@ -801,7 +803,11 @@ function maybeSeed() {
   render();
 }
 
-F.init({meta, ready: () => loaded.meta, render: () => { if (view === 'flags') render(); else if (view === 'home') softRender(); }, today, addDays, esc, shuffle, openSheet,
+F.init({meta, ready: () => loaded.meta, render: () => { if (view === 'flags' || view === 'daily') render(); else if (view === 'home') softRender(); }, today, addDays, esc, shuffle, openSheet,
+  save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
+
+P.init({cards, meta, ready: () => loaded.meta && (meta.has('seed') || cards.size >= 20 || !!window.PB_RULES_BLOCKED), render: () => { if (view === 'daily') render(); }, today, addDays, shortDate, esc, openSheet, flash, schedule, saveCard, patchCard, shortTitle, askFor, deckName, leave,
+  dropCard: id => { cards.delete(id); w(store.del(COL.cards + '/' + id)); },
   save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
 
 if (localStorage.getItem('pb-mode') === 'local' || !window.PBFB) start(localStore());
