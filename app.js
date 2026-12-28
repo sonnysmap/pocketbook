@@ -104,7 +104,7 @@ function reviewQueue(deck) {
   return [...due, ...mixed];
 }
 function activeDays() {
-  const days = new Set([...meta.keys()].filter(k => k.startsWith('day-')).map(k => k.slice(4))); cards.forEach(c => { if (c.last) days.add(c.last); }); stats.forEach(s => days.add(s.day)); journal.forEach((j, d) => { if (snippet(j)) days.add(d); }); F.days().concat(P.days()).forEach(d => days.add(d));
+  const days = new Set([...meta.keys()].filter(k => k.startsWith('day-')).map(k => k.slice(4))); cards.forEach(c => { if (c.last) days.add(c.last); }); stats.forEach(s => days.add(s.day)); journal.forEach((j, d) => { if (snippet(j)) days.add(d); }); F.days().concat(P.days(), H.days()).forEach(d => days.add(d));
   return days;
 }
 // Days you showed up, kept for good: one tiny doc per day (pb_meta/day-<date>), so the total only ever goes up.
@@ -143,11 +143,12 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet'
 
 /* ---------- navigation ---------- */
 // Three tabs, each a room with its own color. Everything else opens on top of the tab you came from.
-const F = window.PBFlags, A = window.PBArt, P = window.PBDaily;
+const F = window.PBFlags, A = window.PBArt, P = window.PBDaily, H = window.PBHole;
 const TABS = {home: 'sky', practice: 'red', library: 'blue'};
-const SUBS = {daily: 'sky', review: 'red', drill: 'red', shelf: 'blue', flags: 'blue', journal: 'blue'};
+const SUBS = {daily: 'sky', hole: 'sky', review: 'red', drill: 'red', shelf: 'blue', flags: 'blue', journal: 'blue'};
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const place = d => ({v: view, tab, deck: bk.deck, day: jDay, d});
+const place = d => ({v: view, tab, deck: bk.deck, day: jDay, d, ...(view === 'hole' ? {dive: H.dive(), hop: 0, under: d - 1} : {})});
+const fell = hop => { here = {...here, d: here.d + 1, dive: H.dive(), hop}; history.pushState(here, ''); }; // each idea down the hole is one more step for Back
 let tab = 'home', here = null;
 const scrolls = {};
 function go(v, pop) { // pop: the browser already moved (Back button or swipe)
@@ -156,7 +157,7 @@ function go(v, pop) { // pop: the browser already moved (Back button or swipe)
   if (!wasSub) scrolls[from] = window.scrollY;
   const swap = () => {
     view = v; if (!sub) tab = v; stopTimers();
-    if (!pop) { const d = (here && here.d) || 0; here = place(wasSub ? d : d + 1); history[wasSub ? 'replaceState' : 'pushState'](here, ''); }
+    if (!pop) { const d = (here && here.d) || 0; const over = wasSub && v !== 'hole'; here = place(over ? d : d + 1); history[over ? 'replaceState' : 'pushState'](here, ''); if (v === 'hole') for (let i = 1; i <= H.hop(); i++) fell(i); } // the hole opens on top of whatever you were reading
     render(); window.scrollTo(0, !sub && (wasSub || pop) ? scrolls[v] || 0 : 0);
   };
   if (!document.startViewTransition || calm() || document.hidden || !loaded.cards) { swap(); return; }
@@ -175,6 +176,7 @@ window.addEventListener('popstate', e => {
   if (v === 'journal') jDay = p.day || null;
   if (v === 'flags') F.enter();
   if (v === 'daily') P.enter();
+  if (v === 'hole') { if (!H.at(p.dive, p.hop)) v = 'home'; else if (view === 'hole') { here = p; H.climbed(); return; } }
   here = p; if (v in SUBS && p.tab in TABS) tab = p.tab;
   go(v, true);
 });
@@ -183,6 +185,7 @@ function open(v, o = {}) { // start something fresh
   if (v === 'flags') F.enter();
   if (v === 'daily') P.enter(o.part);
   if (v === 'journal') jDay = null;
+  if (v === 'hole') { closeSheet(); H.enter(o.key); }
   if (v === 'shelf') bk = {deck: o.deck || 'all', q: '', tag: ''};
   go(v);
 }
@@ -201,7 +204,7 @@ function frameUp() { // colors, header and tab bar for the current view
   document.querySelector('meta[name=theme-color]').content = THEME[room];
   document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.view === tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('back').hidden = !sub; $('hbar').hidden = true; $('hcount').textContent = '';
-  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'flags' ? 'Flags' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
+  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'hole' ? 'Rabbit hole' : view === 'flags' ? 'Flags' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
 }
 function headBar(done, total, text) { $('hbar').hidden = false; $('hbar').firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + '%'; $('hcount').textContent = text || ''; }
 function render() {
@@ -212,7 +215,7 @@ function render() {
   if (view === 'drill' && !gym) { view = 'practice'; frameUp(); }
   if (view in TABS) { ({home: vHome, practice: vPractice, library: vLibrary})[view](m); return; }
   m.innerHTML = '<section class="page"></section>';
-  ({review: vReview, drill: vDrill, shelf: vShelf, daily: P.view, flags: F.view, journal: vJournal})[view](m.firstElementChild);
+  ({review: vReview, drill: vDrill, shelf: vShelf, daily: P.view, hole: H.view, flags: F.view, journal: vJournal})[view](m.firstElementChild);
 }
 // re-render from sync updates, but never while you're typing in the page
 function softRender() { const a = document.activeElement; if (a && $('main').contains(a) && /TEXTAREA|INPUT|SELECT/.test(a.tagName)) return; render(); }
@@ -253,7 +256,8 @@ function todayHtml() {
     : `<div class="next all-done"><span class="next-icon">${A.icon('check')}</span><span class="next-text"><b>That's today done</b><small>Come back tomorrow for a new page.</small></span></div>`}
   <div class="steps">${list.filter(x => x !== next).map(x => `<button class="step ${x.done ? 'done' : ''}" ${to(x)}><span class="step-icon">${A.icon(x.done ? 'check' : x.icon)}</span><span><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button>`).join('')}</div>
   <div class="week" role="img" aria-label="Days you showed up this week">${week}</div>
-  ${memory ? `<button class="memory" data-act="open-day" data-day="${memory[0]}"><small>You wrote this on ${esc(shortDate(memory[0]))}</small><span>${esc(snippet(memory[1]))}</span></button>` : ''}`;
+  ${memory ? `<button class="memory" data-act="open-day" data-day="${memory[0]}"><small>You wrote this on ${esc(shortDate(memory[0]))}</small><span>${esc(snippet(memory[1]))}</span></button>` : ''}
+  ${H.door()}`;
 }
 /* =========================== HOME =========================== */
 let homePlayed = false;
@@ -587,6 +591,7 @@ function viewCard(id) {
   <div class="${c.deck === 'quotes' ? 'quote' : ''}"><div class="front ${c.front.length > 120 ? 'long' : ''}">${esc(c.front)}</div><div class="back">${esc(c.back)}</div></div>
   ${c.where ? `<div class="where"><b>Where it comes up</b>${esc(c.where)}</div>` : ''}
   ${linksHtml(c, false)}
+  ${view === 'hole' ? '' : H.from(c)}
   <p class="small muted" style="margin-top:14px">${esc(sched)}</p>
   <div class="row" style="margin-top:8px"><button class="btn sm" data-act="edit" data-id="${c.id}">Edit</button><button class="btn sm plain" data-act="link-pick" data-id="${c.id}">Link to another</button><button class="btn sm quiet-bad" data-act="del" data-id="${c.id}">Delete</button></div>`);
 }
@@ -693,7 +698,7 @@ function doImport(el) {
   if (n) closeSheet();
 }
 function doExport() {
-  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v])), ideas: P.export().ideas, dilemmas: P.export().dilemmas, guests: P.export().guests, days: [...activeDays()].sort()};
+  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v])), ideas: P.export().ideas, dilemmas: P.export().dilemmas, guests: P.export().guests, rabbitHoles: H.export(), days: [...activeDays()].sort()};
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'})); a.download = 'pocket-book-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('menuBtn').addEventListener('click', openMenu);
@@ -701,7 +706,7 @@ $('menuBtn').addEventListener('click', openMenu);
 /* =========================== events =========================== */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-go],[data-shelf],[data-rate],[data-drill],[data-tag-f]'); if (!t) return;
-  if (t.dataset.go) { open(t.dataset.go, {part: t.dataset.part}); return; }
+  if (t.dataset.go) { open(t.dataset.go, {part: t.dataset.part, key: t.dataset.key}); return; }
   if (t.dataset.shelf) { open('shelf', {deck: t.dataset.shelf}); return; }
   if (t.dataset.rate) { rate(+t.dataset.rate); return; }
   if (t.dataset.drill) { startDrill(t.dataset.drill); return; }
@@ -786,7 +791,7 @@ function start(s) {
     softRender();
   }, onErr);
   s.watch(COL.meta, snap => { meta.clear(); snap.docs.forEach(d => meta.set(d.id, d.data())); if (!snap.fromCache || snap.docs.length) metaLoaded = true; if (loaded.cards && !seedChecked && metaLoaded) { seedChecked = true; maybeSeed(); }
-    const sig = JSON.stringify([...meta].filter(([k]) => /^(flag|day|idea|dil)-|^page$/.test(k)).sort()), first = metaLoaded && !loaded.meta; loaded.meta = metaLoaded;
+    const sig = JSON.stringify([...meta].filter(([k]) => /^(flag|day|idea|dil|hole)-|^page$/.test(k)).sort()), first = metaLoaded && !loaded.meta; loaded.meta = metaLoaded;
     if (first || sig !== flagSig) { flagSig = sig; F.refresh(); if (['home', 'library', 'flags', 'daily'].includes(view)) softRender(); }
   }, onErr);
   s.watch(COL.journal, snap => { journal.clear(); snap.docs.forEach(d => journal.set(d.id, d.data())); if (view === 'home') softRender(); }, () => {});
@@ -807,6 +812,12 @@ F.init({meta, ready: () => loaded.meta, render: () => { if (view === 'flags' || 
   save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
 
 P.init({cards, meta, ready: () => loaded.meta && (meta.has('seed') || cards.size >= 20 || !!window.PB_RULES_BLOCKED), render: () => { if (view === 'daily') render(); }, today, addDays, shortDate, esc, openSheet, flash, schedule, saveCard, patchCard, shortTitle, askFor, deckName, leave, closeSheet,
+  dropCard: id => { cards.delete(id); w(store.del(COL.cards + '/' + id)); },
+  save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
+
+H.init({cards, meta, ready: () => loaded.meta, render, today, addDays, esc, flash, shortTitle, saveCard, linkCards, unlinkCards, fell, calm,
+  out: () => history.go(here.under - here.d), // all the way out, back to whatever the hole opened on
+  swap: () => { here = {...here, dive: H.dive(), hop: 0}; history.replaceState(here, ''); },
   dropCard: id => { cards.delete(id); w(store.del(COL.cards + '/' + id)); },
   save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
 
