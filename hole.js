@@ -144,7 +144,7 @@ window.PBHole = (() => {
     }
   });
 
-  return {init: c => { ctx = c; }, enter, view, at, climbed, door, from, dive: () => dive && dive.id, hop: () => dive ? dive.at : 0,
+  return {init: c => { ctx = c; }, enter, view, at, climbed, door, from, near, keyOf, dive: () => dive && dive.id, hop: () => dive ? dive.at : 0,
     fresh: c => /^[hd]-/.test(c.id) && c.created > Date.now() - 7 * 864e5, // kept too recently to count as a memory
     days: () => dives().map(d => d.day), export: () => Object.fromEntries(dives().map(({id, ...d}) => [id.slice(5), d]))};
 })();

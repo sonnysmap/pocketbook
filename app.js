@@ -143,9 +143,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet'
 
 /* ---------- navigation ---------- */
 // Three tabs, each a room with its own color. Everything else opens on top of the tab you came from.
-const F = window.PBFlags, A = window.PBArt, P = window.PBDaily, H = window.PBHole;
+const F = window.PBFlags, A = window.PBArt, P = window.PBDaily, H = window.PBHole, S = window.PBSky;
 const TABS = {home: 'sky', practice: 'red', library: 'blue'};
-const SUBS = {daily: 'sky', hole: 'sky', review: 'red', drill: 'red', shelf: 'blue', flags: 'blue', journal: 'blue'};
+const SUBS = {daily: 'sky', hole: 'sky', sky: 'sky', review: 'red', drill: 'red', shelf: 'blue', flags: 'blue', journal: 'blue'};
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const place = d => ({v: view, tab, deck: bk.deck, day: jDay, d, ...(view === 'hole' ? {dive: H.dive(), hop: 0, under: d - 1} : {})});
 const fell = hop => { here = {...here, d: here.d + 1, dive: H.dive(), hop}; history.pushState(here, ''); }; // each idea down the hole is one more step for Back
@@ -176,6 +176,7 @@ window.addEventListener('popstate', e => {
   if (v === 'journal') jDay = p.day || null;
   if (v === 'flags') F.enter();
   if (v === 'daily') P.enter();
+  if (v === 'sky' && view !== 'hole') S.enter();
   if (v === 'hole') { if (!H.at(p.dive, p.hop)) v = 'home'; else if (view === 'hole') { here = p; H.climbed(); return; } }
   here = p; if (v in SUBS && p.tab in TABS) tab = p.tab;
   go(v, true);
@@ -184,6 +185,7 @@ function open(v, o = {}) { // start something fresh
   if (v === 'review') rv = null;
   if (v === 'flags') F.enter();
   if (v === 'daily') P.enter(o.part);
+  if (v === 'sky') S.enter();
   if (v === 'journal') jDay = null;
   if (v === 'hole') { closeSheet(); H.enter(o.key); }
   if (v === 'shelf') bk = {deck: o.deck || 'all', q: '', tag: ''};
@@ -204,7 +206,7 @@ function frameUp() { // colors, header and tab bar for the current view
   document.querySelector('meta[name=theme-color]').content = THEME[room];
   document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.view === tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('back').hidden = !sub; $('hbar').hidden = true; $('hcount').textContent = '';
-  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'hole' ? 'Rabbit hole' : view === 'flags' ? 'Passport' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
+  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'hole' ? 'Rabbit hole' : view === 'sky' ? 'Your sky' : view === 'flags' ? 'Passport' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
 }
 function headBar(done, total, text) { $('hbar').hidden = false; $('hbar').firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + '%'; $('hcount').textContent = text || ''; }
 function render() {
@@ -215,6 +217,7 @@ function render() {
   if (view === 'drill' && !gym) { view = 'practice'; frameUp(); }
   if (view in TABS) { ({home: vHome, practice: vPractice, library: vLibrary})[view](m); return; }
   if (view === 'flags') { F.book(m); return; }
+  if (view === 'sky') { S.view(m); return; }
   m.innerHTML = '<section class="page"></section>';
   ({review: vReview, drill: vDrill, shelf: vShelf, daily: P.view, hole: H.view, journal: vJournal})[view](m.firstElementChild);
 }
@@ -280,20 +283,22 @@ function firstSentence(t) { const one = t.split('\n')[0]; const m = one.match(/^
 function vHome(m) {
   const idea = P.lead(), c = idea ? {id: 'new-' + idea.id, deck: 'ideas', front: idea.title, back: idea.hook} : P.status() || !loaded.meta ? dailyPick() : null; // the new idea or tonight's dinner, or one from the book once they run out
   const cur = m.querySelector('.home'), page = $('todayPage');
-  if (cur && page && cur.dataset.card === (c ? c.id : '')) { page.innerHTML = todayHtml(); return; } // sync updates shouldn't restart the welcome
+  if (cur && page && cur.dataset.card === (c ? c.id : '')) { page.innerHTML = todayHtml(); cur.querySelector('.sky-door').outerHTML = S.door(); S.home(); return; } // sync updates shouldn't restart the welcome
   let seen = null; try { seen = localStorage.getItem('pb-welcomed'); } catch (e) {}
   const play = !homePlayed && !!c && !calm() && seen !== today(); // the full welcome plays once a day
   if (c) { homePlayed = true; try { localStorage.setItem('pb-welcomed', today()); } catch (e) {} }
   const late = !!document.getElementById('intro');
   const q = c && c.deck === 'quotes', title = c && (idea ? idea.title : shortTitle(c)), long = c && (q ? c.front.length > 110 : title.length > 26);
   m.innerHTML = `<section class="home ${play ? 'play' : 'still'} ${late ? 'late' : ''}" data-card="${c ? c.id : ''}">
-    <div class="scene" aria-hidden="true"><img src="home.jpg" alt=""><div class="twinkle"></div></div>
+    <div class="scene" aria-hidden="true"><img src="home.jpg" alt=""><div class="twinkle"></div><canvas id="homeSky"></canvas></div>
     <h1 class="welcome">WELCOME LEARNER</h1>
     ${c ? `<button class="daily ${q ? 'is-quote' : ''} ${long ? 'long' : ''}" ${idea ? `data-go="daily" data-part="${idea.part}"` : `data-act="view" data-id="${c.id}"`}>
       ${q ? `<span class="d-title">${esc(c.front)}</span><span class="d-body">${esc(c.back.split('\n')[0])}</span>`
           : `<span class="d-title">${esc(title)}</span><span class="d-body">${esc(idea ? idea.hook : firstSentence(c.back))}</span>`}
     </button>` : ''}
+    ${S.door()}
   </section><section class="page ${play ? 'play' : ''} ${late ? 'late' : ''}" id="todayPage">${todayHtml()}</section>`;
+  S.home();
   setTimeout(F.preload, late ? 3000 : 600);
 }
 function snippet(j) { const parts = []; if (j.answers) Object.entries(j.answers).forEach(([q, a]) => { if (a) parts.push(a); }); if (j.text) parts.push(j.text); const s = parts.join(' · '); return s.length > 280 ? s.slice(0, 280) + '…' : s; }
@@ -310,7 +315,8 @@ function vReview(m) {
     if (rv.done) headBar(1, 1);
     m.innerHTML = `<div class="finish"><span class="finish-star">✦</span><h1>${rv.done ? `${rv.done} card${rv.done === 1 ? '' : 's'} reviewed` : 'Nothing due right now'}</h1>
     <p class="muted">Cards come back right before you'd forget them. That spacing is what makes them stick.</p></div>
-    <button class="btn wide" data-act="leave">Done</button>
+    ${rv.lit ? `<button class="btn wide" data-go="sky">See your ${rv.lit === 1 ? 'new star' : rv.lit + ' new stars'}</button>` : ''}
+    <button class="btn wide ${rv.lit ? 'plain' : ''}" data-act="leave">Done</button>
     <h2>Keep going with one deck</h2>
     <div class="row">${cramChips()}</div>`;
     return;
@@ -351,6 +357,7 @@ function linksHtml(c, compact) {
 function rate(r) {
   const id = rv.queue[rv.i]; const c = cards.get(id); if (!c) return;
   patchCard(id, schedule(c, r));
+  if (!S.learned(c) && S.learned(cards.get(id))) rv.lit = (rv.lit || 0) + 1;
   rv.done++; rv.i++; rv.shown = false; rv.attempt = '';
   if (r === 1) rv.queue.push(id); // see it again this session
   render(); window.scrollTo(0, 0);
@@ -793,7 +800,7 @@ function start(s) {
   }, onErr);
   s.watch(COL.meta, snap => { meta.clear(); snap.docs.forEach(d => meta.set(d.id, d.data())); if (!snap.fromCache || snap.docs.length) metaLoaded = true; if (loaded.cards && !seedChecked && metaLoaded) { seedChecked = true; maybeSeed(); }
     const sig = JSON.stringify([...meta].filter(([k]) => /^(flag|day|idea|dil|hole)-|^page$/.test(k)).sort()), first = metaLoaded && !loaded.meta; loaded.meta = metaLoaded;
-    if (first || sig !== flagSig) { flagSig = sig; F.refresh(); if (['home', 'library', 'flags', 'daily'].includes(view)) softRender(); }
+    if (first || sig !== flagSig) { flagSig = sig; F.refresh(); if (['home', 'library', 'flags', 'daily', 'sky'].includes(view)) softRender(); }
   }, onErr);
   s.watch(COL.journal, snap => { journal.clear(); snap.docs.forEach(d => journal.set(d.id, d.data())); if (view === 'home') softRender(); }, () => {});
   s.watch(COL.stats, snap => { stats.clear(); snap.docs.forEach(d => stats.set(d.id, d.data())); if (view === 'home') softRender(); }, () => {});
@@ -821,6 +828,8 @@ H.init({cards, meta, ready: () => loaded.meta, render, today, addDays, esc, flas
   swap: () => { here = {...here, dive: H.dive(), hop: 0}; history.replaceState(here, ''); },
   dropCard: id => { cards.delete(id); w(store.del(COL.cards + '/' + id)); },
   save: (id, d) => { d = {...d, updated: Date.now()}; meta.set(id, d); w(store.set(COL.meta + '/' + id, d)); }});
+
+S.init({cards, ready: () => loaded.meta, esc, shortTitle, firstSentence});
 
 if (localStorage.getItem('pb-mode') === 'local' || !window.PBFB) start(localStore());
 else {

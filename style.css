@@ -219,6 +219,7 @@ kbd{display:none;font:700 12px Figtree;background:rgba(255,255,255,.18);border-r
 .rate small{display:block;font-weight:600;font-size:13px}
 .r1{background:var(--bad)}.r2{background:var(--warn)}.r3{background:var(--good)}.r4{background:var(--acc)}
 .finish{text-align:center;padding:34px 0 18px}
+.btn.wide+.btn.wide{margin-top:10px}
 .finish-star{display:block;font-size:72px;line-height:1;color:var(--red);margin-bottom:12px}
 
 /* ---------- Library ---------- */
@@ -306,6 +307,23 @@ body[data-view=library] .room{padding-bottom:24px}
 .pp-src a{color:inherit;text-underline-offset:3px}
 .pp-mini{height:min(22svh,200px);margin:0 0 16px;border-radius:16px;background:var(--night);overflow:hidden}
 .pp-mini canvas{display:block;width:100%;height:100%}
+
+/* ---------- the sky: your stars over the book, small on Home and full size on their own page ---------- */
+#homeSky{position:absolute;z-index:1;left:0;top:calc(var(--top) + 5svh);width:100%;height:39svh}
+.sky-door{position:absolute;z-index:1;inset:0;display:flex;align-items:flex-end;justify-content:center;width:100%;padding:0 20px 16px;border:0;background:none;color:var(--paper)}
+.daily{pointer-events:none}.daily>*{pointer-events:auto}
+.sky-pill{padding:9px 18px;border-radius:99px;background:rgba(11,16,36,.82);font-size:15px;font-weight:700}
+.sky-pill b{color:var(--gold)}
+.sub[data-view=sky] main{padding-top:0}
+.sky-map{height:min(60svh,133vw)}
+.sky-map .pp-count,.sky-map .pp-zoom{z-index:1}
+.sky-map .pp-count{font-weight:700}
+.pp h1.long{font-size:25px;line-height:1.2}
+.sky-text{font-size:17px;max-width:56ch;margin:0 0 14px}
+.sky-row .s{white-space:normal}
+.sky-row.dark .t{color:var(--soft);font-weight:600}
+.sky-none{margin-top:18px}
+.sky-all{margin:14px 0 0}
 
 /* ---------- Today's page ---------- */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -535,7 +553,8 @@ header{view-transition-name:top}nav#tabs{view-transition-name:tabs}
  .hang{width:auto;height:max(150px,calc((100vh - 324px)/3))}.hang:nth-child(n+7){display:none}
  .searching .gallery{display:grid}
  .sub .page{border-radius:28px;flex:none;min-height:min(720px,calc(100vh - 130px));padding:36px 40px;margin-bottom:28px}
- .sub[data-view=flags] main:has(.pp-map){display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,440px);align-items:start;gap:24px;padding:4px 28px 28px;width:100%;max-width:1600px;margin:0 auto}
+ #homeSky{width:60vw;top:4vh;height:44vh}
+ .sub:is([data-view=flags],[data-view=sky]) main:has(.pp-map){display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,440px);align-items:start;gap:24px;padding:4px 28px 28px;width:100%;max-width:1600px;margin:0 auto}
  .pp-map{position:sticky;top:16px;height:calc(100vh - 100px);border-radius:28px}
  .pp-zoom{bottom:20px}
  .sub .page.pp{margin:0;padding:32px;min-height:calc(100vh - 100px)}
