@@ -204,7 +204,7 @@ function frameUp() { // colors, header and tab bar for the current view
   document.querySelector('meta[name=theme-color]').content = THEME[room];
   document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.view === tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('back').hidden = !sub; $('hbar').hidden = true; $('hcount').textContent = '';
-  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'hole' ? 'Rabbit hole' : view === 'flags' ? 'Flags' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
+  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'hole' ? 'Rabbit hole' : view === 'flags' ? 'Passport' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
 }
 function headBar(done, total, text) { $('hbar').hidden = false; $('hbar').firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + '%'; $('hcount').textContent = text || ''; }
 function render() {
@@ -214,8 +214,9 @@ function render() {
   frameUp(); stopTimers(); markDays();
   if (view === 'drill' && !gym) { view = 'practice'; frameUp(); }
   if (view in TABS) { ({home: vHome, practice: vPractice, library: vLibrary})[view](m); return; }
+  if (view === 'flags') { F.book(m); return; }
   m.innerHTML = '<section class="page"></section>';
-  ({review: vReview, drill: vDrill, shelf: vShelf, daily: P.view, hole: H.view, flags: F.view, journal: vJournal})[view](m.firstElementChild);
+  ({review: vReview, drill: vDrill, shelf: vShelf, daily: P.view, hole: H.view, journal: vJournal})[view](m.firstElementChild);
 }
 // re-render from sync updates, but never while you're typing in the page
 function softRender() { const a = document.activeElement; if (a && $('main').contains(a) && /TEXTAREA|INPUT|SELECT/.test(a.tagName)) return; render(); }
@@ -566,7 +567,7 @@ function vLibrary(m) {
   const f = F.status(), entries = [...journal.values()].filter(j => snippet(j)).length;
   const n = (x, one, many) => x ? x + ' ' + (x === 1 ? one : many) : 'Empty so far';
   const books = [...DECKS.map(d => A.cover(d.id, d.name, n(counts[d.id], 'card', 'cards'), `data-shelf="${d.id}"`)),
-    A.cover('flags', 'Flags', f ? f.count + ' of ' + f.total : '', 'data-go="flags"'), A.cover('journal', 'Journal', n(entries, 'day', 'days'), 'data-go="journal"')].join('');
+    A.cover('flags', 'Passport', f ? F.lit() + ' of ' + f.total + ' lit' : '', 'data-go="flags"'), A.cover('journal', 'Journal', n(entries, 'day', 'days'), 'data-go="journal"')].join('');
   m.innerHTML = `<section class="room"><div class="room-head"><h1>Library</h1><button class="btn light" data-act="new-card" data-deck="ideas">${A.icon('plus')}Add</button></div>
     ${searchBox('Search ' + cards.size + ' cards')}<div class="gallery">${A.gallery(cards, today())}</div></section>
   <section class="page"><div id="shelves"><h2>Your books</h2><div class="tomes">${books}</div><button class="btn plain wide" data-shelf="all">See all ${cards.size} cards</button></div><div class="list" id="found" hidden></div></section>`;

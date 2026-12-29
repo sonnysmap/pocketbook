@@ -4,10 +4,10 @@
 window.PBFlags = (() => {
   const LIST = (window.PB_FLAGS || []).map(([cc, name, cap, area, hook, also]) => ({cc, name, cap, area, hook, also: also || []}));
   const BY = new Map(LIST.map(f => [f.cc, f]));
-  const AREAS = ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania'];
   const GAPS = [1, 4, 12, 35, 100, 200]; // days until the next ask, by step
   const TWINS = [['td', 'ro'], ['id', 'mc']]; // near-identical flags: naming the other one isn't a miss
   const twins = (a, b) => TWINS.some(t => t.includes(a) && t.includes(b));
+  const PP = window.PBPassport;
   const $ = id => document.getElementById(id);
 
   let ctx = null; // {meta, ready, save, render, today, addDays, esc, shuffle, openSheet}
@@ -108,8 +108,12 @@ window.PBFlags = (() => {
     if (q) return q.phase === 'ask' ? vAsk(m, q) : vAnswer(m, q);
     if (drill) return vDrillEnd(m);
     const p = plan();
-    if (p.next) return vNew(m, p.next, p.count);
-    vDone(m, p);
+    if (p.next) vNew(m, p.next, p.count);
+  }
+  // the Passport in the Library: the map and every flag so far, or a practice round
+  function book(m) {
+    if (ctx.ready() && art && !drill) { PP.view(m); return; }
+    m.innerHTML = '<section class="page"></section>'; view(m.firstElementChild);
   }
 
   function label(q) {
@@ -169,13 +173,14 @@ window.PBFlags = (() => {
   function vAnswer(m, q) {
     const f = BY.get(q.cc), right = q.phase === 'right', e = ctx.esc;
     q.cheer = q.cheer || CHEERS[Math.floor(Math.random() * CHEERS.length)];
-    const retry = !right && q.kind === 'first';
+    const retry = !right && q.kind === 'first', lights = right && q.kind === 'first' && !q.missed; // named for the first time: its country lights up
     const p = right && q.kind === 'first' ? plan() : null;
     const next = retry ? 'Hide it and let me name it' : p && !p.first.length && !p.old.length && p.next ? 'Unlock today\'s flag' : 'Next';
     const when = q.kind === 'drill' ? '' : q.missed ? (retry ? 'No big deal. Read it once, then name it to unlock today\'s.' : 'It\'ll come back tomorrow so it sticks.') : `You'll see it again in ${GAPS[entry(q.cc).step]} days.`;
     m.innerHTML = `<section class="fl ${right ? 'is-right' : ''}"><p class="fl-kicker">${right ? e(q.missed ? 'There it is.' : q.cheer) : 'It\'s this one'}</p>
-    ${card(f)}<p class="small muted" style="text-align:center">${e(when)}</p>
+    ${lights ? PP.moment(f.cc) : card(f)}<p class="small muted" style="text-align:center">${e(when)}${lights ? ' <button class="link" data-flag="open" data-cc="' + f.cc + '">See its passport page</button>' : ''}</p>
     <button class="btn wide" data-flag="next">${next}</button></section>`;
+    if (lights) { PP.mini(m.querySelector('.pp-mini'), f.cc, q.lit); q.lit = true; }
   }
   function next() {
     const q = ui; if (!q) return;
@@ -190,22 +195,12 @@ window.PBFlags = (() => {
     <button class="btn wide" data-flag="learn" data-cc="${f.cc}">Got it. Quiz me tomorrow</button>
     <p style="text-align:center;margin-top:12px"><button class="link" data-flag="knew" data-cc="${f.cc}">I already knew this one, show me another</button></p></section>`;
   }
-  function vDone(m, p) {
-    const got = learned(), e = ctx.esc, f = p.todays;
-    const groups = AREAS.map(a => ({a, all: LIST.filter(x => x.area === a).length, mine: got.filter(x => x.area === a)})).filter(g => g.mine.length);
-    m.innerHTML = `    ${f ? `<button class="box hl fl-today" data-flag="open" data-cc="${f.cc}">${img(f.cc, '')}<span><b>${e(f.name)}</b><span class="small muted">Today's flag. Tomorrow, name it to unlock the next one.</span></span></button>`
-        : `<div class="box hl">${p.count >= LIST.length ? 'You\'ve met every flag in the world. They\'ll keep coming back so you don\'t lose them.' : 'All done for today.'}</div>`}
-    <p class="fl-count"><b>${p.count}</b> of ${LIST.length} countries</p>
-    <div class="progress"><i style="width:${100 * p.count / LIST.length}%"></i></div>
-    ${got.length > 2 ? '<button class="btn plain wide" data-flag="drill">Practice the ones you have</button>' : ''}
-    ${groups.map(g => `<h2>${e(g.a)} <span class="muted small">${g.mine.length} of ${g.all}</span></h2><div class="fl-grid">${g.mine.map(x => `<button data-flag="open" data-cc="${x.cc}">${img(x.cc, '')}<span>${e(x.name)}</span></button>`).join('')}</div>`).join('')}`;
-  }
   function vDrillEnd(m) {
     m.innerHTML = `<section class="fl"><p class="fl-kicker">Practice</p><h1>${drill.score} of ${drill.queue.length}</h1><p class="muted">${drill.score === drill.queue.length ? 'Every single one.' : 'The ones you missed will come around again.'}</p>
-    <button class="btn wide" data-flag="drill">Go again</button><p style="text-align:center;margin-top:12px"><button class="link" data-flag="stop">Back to your flags</button></p></section>`;
+    <button class="btn wide" data-flag="drill">Go again</button><p style="text-align:center;margin-top:12px"><button class="link" data-flag="stop">Back to your passport</button></p></section>`;
   }
   function open(cc) {
-    ctx.openSheet(`<div class="row"><span class="grow"></span><button class="icon" data-act="close" aria-label="Close">✕</button></div><section class="fl">${card(BY.get(cc))}</section>`);
+    ctx.openSheet(`<div class="row"><span class="grow"></span><button class="icon" data-act="close" aria-label="Close">✕</button></div><article class="pp">${PP.page(cc)}</article>`);
   }
   document.addEventListener('click', ev => {
     const b = ev.target.closest('[data-flag]'); if (!b || !ctx) return;
@@ -225,8 +220,8 @@ window.PBFlags = (() => {
   });
 
   // leave a half-finished practice or an answered question behind when you come back to the tab
-  const enter = () => { drill = null; if (ui && (ui.kind === 'drill' || ui.phase === 'right' || ui.kind === 'old' && ui.phase === 'shown')) ui = null; };
+  const enter = () => { drill = null; PP.enter(); if (ui && (ui.kind === 'drill' || ui.phase === 'right' || ui.kind === 'old' && ui.phase === 'shown')) ui = null; };
   // a synced change from another device may already have answered the question on screen
   const refresh = () => { if (ui && ui.phase === 'ask' && ui.kind !== 'drill') { const e = entry(ui.cc); if (!e || e.due > ctx.today()) ui = null; } };
-  return {init: c => { ctx = c; }, view, status, days, peek, preload: loadArt, quizzing, busy, todays, enter, refresh, read};
+  return {init: c => { ctx = c; PP.init({...c, plan, img, art: () => art, svg: cc => art[cc]}); }, view, book, lit: () => PP.count(), status, days, peek, preload: () => { loadArt(); PP.preload(); }, quizzing, busy, todays, enter, refresh, read};
 })();

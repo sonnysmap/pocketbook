@@ -74,7 +74,7 @@ window.PBArt = (() => {
     quotes: '<g fill="#fbf6ea"><path d="M22 58c0-16 8-26 22-29l2 6c-8 3-11 8-11 13h11v20H22zM54 58c0-16 8-26 22-29l2 6c-8 3-11 8-11 13h11v20H54z"/></g>',
     me: '<circle cx="50" cy="40" r="13" fill="#1b1712"/><path d="M22 78a28 24 0 0 1 56 0z" fill="#1b1712"/>',
     music: '<circle cx="50" cy="51" r="29" fill="#1b1712"/><g fill="none" stroke="#fbf6ea" stroke-opacity=".35"><circle cx="50" cy="51" r="24"/><circle cx="50" cy="51" r="19"/></g><circle cx="50" cy="51" r="11" fill="#ffe27a"/><circle cx="50" cy="51" r="2.500" fill="#1b1712"/>',
-    flags: '<path d="M28 24v56" stroke="#fbf6ea" stroke-width="4" stroke-linecap="round"/><path d="M30 26c16-9 28 8 46 0v14c-18 8-30-9-46 0z" fill="#ffe27a"/><path d="M30 40c16-9 28 8 46 0v14c-18 8-30-9-46 0z" fill="#fbf6ea"/>',
+    flags: '<circle cx="50" cy="118" r="66" fill="#0b1024"/><g fill="none" stroke="#fbf6ea" stroke-opacity=".3"><ellipse cx="50" cy="118" rx="30" ry="66"/><path d="M50 52v48M-10 92q60-22 120 0"/></g><path d="M46 20v36" stroke="#fbf6ea" stroke-width="4" stroke-linecap="round"/><path d="M48 21c11-6 20 6 32 0v22c-12 6-21-6-32 0z" fill="#ffe27a"/><path d="M48 28.500c11-6 20 6 32 0v7c-12 6-21-6-32 0z" fill="#b93a2b"/>',
     journal: '<g stroke="#1f3f78" stroke-width="3.500" stroke-linecap="round"><path d="M26 34h46M26 46h46M26 58h30"/></g><path d="M58 70l18-20 6 5-18 20-8 3z" fill="#c23d2e"/>',
   };
   const cover = (id, name, sub, act) => `<button class="tome t-${id}" ${act}><span class="tome-cover"><svg viewBox="0 0 100 100" aria-hidden="true">${MOTIF[id]}</svg></span><b>${esc(name)}</b><small>${esc(sub)}</small></button>`;
