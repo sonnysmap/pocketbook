@@ -29,7 +29,7 @@ window.PBDaily = (() => {
     if (p) return ctx.cards.get(p.old) || null;
     if (ui && ui.old && ctx.cards.has(ui.old)) return ctx.cards.get(ui.old);
     const recent = new Set(IDEAS.filter(i => (seen(i.id) || {}).on >= ctx.addDays(t, -1)).map(cardId)); // too new to be a memory
-    const all = [...ctx.cards.values()].filter(c => c.back && c.back.length <= 700 && !(c.last > ctx.addDays(t, -7)) && !recent.has(c.id) && !G.fresh(c.id)).sort((a, b) => a.id < b.id ? -1 : 1);
+    const all = [...ctx.cards.values()].filter(c => c.back && c.back.length <= 700 && !(c.last > ctx.addDays(t, -7)) && !recent.has(c.id) && !G.fresh(c.id) && !window.PBHole.fresh(c)).sort((a, b) => a.id < b.id ? -1 : 1);
     const due = all.filter(c => c.due && c.due <= t).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
     return due[0] || all[hash(t) % (all.length || 1)] || null;
   }

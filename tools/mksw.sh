@@ -1,8 +1,8 @@
 #!/bin/sh
 # Rewrites sw.js with a new cache version. Run after changing any app file.
 cd "$(dirname "$0")/.."
-FILES='"./", "index.html", "style.css", "app.js", "config.js", "lock.js", "vendor.js", "seed.js", "intro.js", "art.js", "flags-data.js", "flags.js", "flags.json", "passport-data.js", "passport.js", "map.json", "daily-data.js", "guests-data.js", "guests.js", "daily.js", "manifest.webmanifest", "home.jpg", "icon-192-v3.png", "icon-512-v3.png", "icon-maskable-v3.png", "apple-touch-icon-v3.png", "fonts/figtree.woff2", "fonts/gloock.woff2"'
-V=$(cat index.html style.css app.js config.js vendor.js seed.js lock.js intro.js art.js flags-data.js flags.js flags.json passport-data.js passport.js map.json daily-data.js guests-data.js guests.js daily.js manifest.webmanifest home.jpg fonts/*.woff2 | sha1sum | cut -c1-10)
+FILES='"./", "index.html", "style.css", "app.js", "config.js", "lock.js", "vendor.js", "seed.js", "intro.js", "art.js", "flags-data.js", "flags.js", "flags.json", "passport-data.js", "passport.js", "map.json", "daily-data.js", "guests-data.js", "guests.js", "hole-data.js", "hole.js", "daily.js", "manifest.webmanifest", "home.jpg", "icon-192-v3.png", "icon-512-v3.png", "icon-maskable-v3.png", "apple-touch-icon-v3.png", "fonts/figtree.woff2", "fonts/gloock.woff2"'
+V=$(cat index.html style.css app.js config.js vendor.js seed.js lock.js intro.js art.js flags-data.js flags.js flags.json passport-data.js passport.js map.json daily-data.js guests-data.js guests.js hole-data.js hole.js daily.js manifest.webmanifest home.jpg fonts/*.woff2 | sha1sum | cut -c1-10)
 cat > sw.js <<JS
 const V='pb-$V';const FILES=[$FILES];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
