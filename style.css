@@ -270,14 +270,42 @@ body[data-view=library] .room{padding-bottom:24px}
 .fl-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .fl-choices .btn{padding:10px}
 .fl-help{display:flex;justify-content:space-between;margin:0 4px 8px}
-.fl-today{display:flex;gap:16px;align-items:center;width:100%;border:0;text-align:left;margin-top:0}
-.fl-today img{width:104px;height:78px;object-fit:contain;flex:none;filter:drop-shadow(0 0 1px rgba(27,23,18,.6))}
-.fl-today b{display:block;font:400 25px/1.1 var(--display);margin-bottom:4px}
-.fl-today .small{display:block;line-height:1.35}
-.fl-count{margin:10px 0 0}
 .fl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:16px 12px}
 .fl-grid button{background:none;border:0;padding:0;font-size:14px;font-weight:600;line-height:1.25}
 .fl-grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;margin-bottom:6px;filter:drop-shadow(0 0 1px rgba(27,23,18,.6))}
+
+/* ---------- passport: the night map, then the page of whichever country is picked ---------- */
+.sub[data-view=flags] main{padding-top:0}
+.pp-map{position:relative;height:min(46svh,420px);background:var(--night);overflow:hidden}
+.pp-hold{position:absolute;inset:0}
+.pp-hold>p{margin:0;padding:25% 32px 0;text-align:center;color:var(--paper)}
+.pp-hold .link{color:var(--gold)}
+.pp-canvas{display:block;width:100%;height:100%;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pp-canvas:active{cursor:grabbing}
+.pp-count{position:absolute;left:12px;top:12px;margin:0;padding:5px 14px 6px;border-radius:99px;background:rgba(11,16,36,.86);color:var(--paper);pointer-events:none}
+.pp-count b{font:400 25px/1 var(--display);color:var(--gold)}
+.pp-zoom{position:absolute;left:12px;bottom:36px;display:flex;flex-direction:column;gap:8px}
+.pp-zoom button{width:44px;height:44px;border:0;border-radius:50%;background:rgba(251,246,234,.94);color:var(--ink);font-size:23px;line-height:1}
+.sub .page.pp{max-width:none;margin-top:-24px;z-index:1}
+.pp-todo{margin:0 0 20px;padding:12px 16px;border:0;border-radius:14px;background:var(--gold);color:var(--ink);font-weight:700;text-align:left}
+.pp h1,.pp-top h1{margin:0 0 4px;font-size:clamp(26px,8.4vw,34px)}
+.pp-top{display:flex;gap:16px;align-items:center;margin-bottom:16px}
+.pp-top{text-align:left}
+.pp-top>div{min-width:0}
+.pp-top p{margin:0;color:var(--soft);font-weight:600}
+.pp-flag{flex:none;width:84px}
+.pp-flag img{display:block;width:100%;max-height:64px;object-fit:contain;object-position:0 50%;filter:drop-shadow(0 0 1px rgba(27,23,18,.6))}
+.pp-fact{font:400 23px/1.32 var(--display);max-width:34ch}
+.pp-word,.pp-who{max-width:56ch;margin-top:20px}
+.pp-word p,.pp-who p{margin:0}
+.pp-word dfn{font:400 25px/1.2 var(--display);color:var(--acc)}
+.pp-who b{font-size:19px}
+.pp i{color:var(--soft)}
+.pp-note{max-width:44ch}
+.pp-src{margin:20px 0 28px;font-size:14px;color:var(--soft)}
+.pp-src a{color:inherit;text-underline-offset:3px}
+.pp-mini{height:min(22svh,200px);margin:0 0 16px;border-radius:16px;background:var(--night);overflow:hidden}
+.pp-mini canvas{display:block;width:100%;height:100%}
 
 /* ---------- Today's page ---------- */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -456,6 +484,10 @@ header{view-transition-name:top}nav#tabs{view-transition-name:tabs}
  .hang{width:auto;height:max(150px,calc((100vh - 324px)/3))}.hang:nth-child(n+7){display:none}
  .searching .gallery{display:grid}
  .sub .page{border-radius:28px;flex:none;min-height:min(720px,calc(100vh - 130px));padding:36px 40px;margin-bottom:28px}
+ .sub[data-view=flags] main:has(.pp-map){display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,440px);align-items:start;gap:24px;padding:4px 28px 28px;width:100%;max-width:1600px;margin:0 auto}
+ .pp-map{position:sticky;top:16px;height:calc(100vh - 100px);border-radius:28px}
+ .pp-zoom{bottom:20px}
+ .sub .page.pp{margin:0;padding:32px;min-height:calc(100vh - 100px)}
  .sub .dock{margin:0 -40px -36px;padding:14px 40px 28px;border-radius:0 0 28px 28px}
  .tagbar{margin:0 0 6px;padding:0;flex-wrap:wrap}
  #sheet{align-items:center}.sheet-card{border-radius:28px}
