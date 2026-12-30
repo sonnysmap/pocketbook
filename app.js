@@ -145,7 +145,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet'
 // Three tabs, each a room with its own color. Everything else opens on top of the tab you came from.
 const F = window.PBFlags, A = window.PBArt, P = window.PBDaily, H = window.PBHole, S = window.PBSky;
 const TABS = {home: 'sky', practice: 'red', library: 'blue'};
-const SUBS = {daily: 'sky', hole: 'sky', sky: 'sky', review: 'red', drill: 'red', shelf: 'blue', flags: 'blue', journal: 'blue'};
+const SUBS = {daily: 'sky', hole: 'sky', sky: 'sky', review: 'red', drill: 'red', shelf: 'blue', flags: 'blue', journal: 'blue', terms: 'blue'};
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const place = d => ({v: view, tab, deck: bk.deck, day: jDay, d, ...(view === 'hole' ? {dive: H.dive(), hop: 0, under: d - 1} : {})});
 const fell = hop => { here = {...here, d: here.d + 1, dive: H.dive(), hop}; history.pushState(here, ''); }; // each idea down the hole is one more step for Back
@@ -206,7 +206,7 @@ function frameUp() { // colors, header and tab bar for the current view
   document.querySelector('meta[name=theme-color]').content = THEME[room];
   document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.view === tab; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
   $('back').hidden = !sub; $('hbar').hidden = true; $('hcount').textContent = '';
-  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'hole' ? 'Rabbit hole' : view === 'sky' ? 'Your sky' : view === 'flags' ? 'Passport' : view === 'journal' ? 'Journal' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
+  $('htitle').textContent = !sub ? '' : view === 'review' ? 'Review' : view === 'drill' ? (DRILLS.find(d => d.id === (gym || {}).id) || {}).name || '' : view === 'daily' ? 'Today\'s page' : view === 'hole' ? 'Rabbit hole' : view === 'sky' ? 'Your sky' : view === 'flags' ? 'Passport' : view === 'journal' ? 'Journal' : view === 'terms' ? 'Terms and conditions' : bk.deck === 'all' ? 'All cards' : deckName(bk.deck);
 }
 function headBar(done, total, text) { $('hbar').hidden = false; $('hbar').firstElementChild.style.width = (total ? Math.round(100 * done / total) : 0) + '%'; $('hcount').textContent = text || ''; }
 function render() {
@@ -219,7 +219,7 @@ function render() {
   if (view === 'flags') { F.book(m); return; }
   if (view === 'sky') { S.view(m); return; }
   m.innerHTML = '<section class="page"></section>';
-  ({review: vReview, drill: vDrill, shelf: vShelf, daily: P.view, hole: H.view, journal: vJournal})[view](m.firstElementChild);
+  ({review: vReview, drill: vDrill, shelf: vShelf, daily: P.view, hole: H.view, journal: vJournal, terms: vTerms})[view](m.firstElementChild);
 }
 // re-render from sync updates, but never while you're typing in the page
 function softRender() { const a = document.activeElement; if (a && $('main').contains(a) && /TEXTAREA|INPUT|SELECT/.test(a.tagName)) return; render(); }
@@ -656,6 +656,36 @@ function vJournal(m) {
   f.addEventListener('submit', e => { e.preventDefault(); clearTimeout(t); saveJournal(day, collect()); flash('Saved'); render(); });
 }
 
+/* =========================== TERMS =========================== */
+// Opened from the bottom of Settings. One doc per script: pb_meta/script-<id> = {title, text, created, updated}.
+// The writing itself lives only in the account, never in this code.
+const scripts = () => [...meta].filter(([k]) => k.startsWith('script-')).map(([k, d]) => ({...d, id: k.slice(7)})).sort((a, b) => (b.created || 0) - (a.created || 0));
+const putScript = (id, d) => { meta.set('script-' + id, d); w(store.set(COL.meta + '/script-' + id, d)); };
+const scriptTitle = x => x.title || x.text.split('\n')[0].slice(0, 80);
+function vTerms(m) {
+  const list = scripts();
+  m.innerHTML = `<div class="row"><h1 class="grow">Scripts</h1><button class="btn" data-act="script-edit">${A.icon('plus')}New</button></div>
+  <div class="list">${list.map(x => `<button class="item" data-act="script" data-id="${esc(x.id)}"><span class="t">${esc(scriptTitle(x))}</span><span class="s">${esc(x.text.replace(/\s+/g, ' '))}</span></button>`).join('') || '<p class="empty">No scripts yet.</p>'}</div>`;
+}
+function viewScript(id) {
+  const x = meta.get('script-' + id); if (!x) return;
+  openSheet(`<div class="row sheet-top"><h2 style="margin:0">${esc(scriptTitle(x))}</h2></div>
+  <div class="script">${esc(x.text).replace(/\*([^*\n]+)\*/g, '<em>$1</em>')}</div>
+  <div class="row" style="margin-top:20px"><button class="btn sm" data-act="script-edit" data-id="${esc(id)}">Edit</button><button class="btn sm plain" data-act="script-copy" data-id="${esc(id)}">Copy</button><button class="btn sm quiet-bad" data-act="script-del" data-id="${esc(id)}">Delete</button></div>`);
+}
+function editScript(id) { // saves as you type, so tapping outside never loses a draft
+  const old = id && meta.get('script-' + id), x = old || {title: '', text: '', created: Date.now()}; id = id || uid();
+  openSheet(`<div class="row sheet-top"><h2 style="margin:0">${old ? 'Edit script' : 'New script'}</h2></div>
+  <form id="scriptForm"><label class="f" for="sTitle">Title</label><input type="text" id="sTitle" name="title" value="${esc(x.title)}">
+  <label class="f" for="sText">Script</label><textarea id="sText" name="text" required style="min-height:46vh">${esc(x.text)}</textarea>
+  <button class="btn wide" style="margin-top:14px">Done</button></form>`, el => {
+    const f = el.querySelector('#scriptForm'), title = f.elements.title, text = f.elements.text;
+    let t; const save = () => { clearTimeout(t); if (!text.value.trim()) return; putScript(id, {...x, title: title.value.trim(), text: text.value.trim(), updated: Date.now()}); if (view === 'terms') render(); };
+    f.addEventListener('input', () => { clearTimeout(t); t = setTimeout(save, 600); });
+    f.addEventListener('submit', e => { e.preventDefault(); if (!text.value.trim()) return; save(); closeSheet(); flash('Saved'); });
+  });
+}
+
 /* =========================== settings / import / export =========================== */
 function openMenu() {
   const cloud = store && !store.local;
@@ -673,7 +703,8 @@ function openMenu() {
   <button class="btn wide" style="margin-top:8px" data-act="import">Import</button></details>
   <details class="why"><summary>Backup</summary><p class="small muted">Saves every card, journal entry, score, flag, dilemma and dinner to a file.</p><button class="btn sm plain" data-act="export">Download everything</button></details>
   ${window.PB_RULES_BLOCKED ? rulesHelp() : ''}
-  <p class="small muted" style="margin-top:20px">Your data lives in your own Firebase, next to MAP.</p>`, el => {
+  <p class="small muted" style="margin-top:20px">Your data lives in your own Firebase, next to MAP.</p>
+  <button class="link small" data-act="terms">Terms and conditions</button>`, el => {
     lockSettings(el);
     el.querySelector('#npd').addEventListener('change', e => { settings.newPerDay = Math.max(0, Math.min(100, +e.target.value || 0)); saveSettings(); render(); });
   });
@@ -706,7 +737,7 @@ function doImport(el) {
   if (n) closeSheet();
 }
 function doExport() {
-  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v])), ideas: P.export().ideas, dilemmas: P.export().dilemmas, guests: P.export().guests, rabbitHoles: H.export(), days: [...activeDays()].sort()};
+  const data = {exported: new Date().toISOString(), cards: [...cards.values()], journal: Object.fromEntries(journal), stats: [...stats.values()], flags: Object.fromEntries([...meta].filter(([k]) => k.startsWith('flag-')).map(([k, v]) => [k.slice(5), v])), ideas: P.export().ideas, dilemmas: P.export().dilemmas, guests: P.export().guests, rabbitHoles: H.export(), scripts: scripts(), days: [...activeDays()].sort()};
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'})); a.download = 'pocket-book-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 $('menuBtn').addEventListener('click', openMenu);
@@ -758,6 +789,11 @@ document.addEventListener('click', e => {
     case 'to-login': localStorage.removeItem('pb-mode'); location.reload(); break;
     case 'import': doImport($('sheet')); break;
     case 'export': doExport(); break;
+    case 'terms': closeSheet(); go('terms'); break;
+    case 'script': viewScript(id); break;
+    case 'script-edit': editScript(id); break;
+    case 'script-copy': { const x = meta.get('script-' + id); if (x) navigator.clipboard.writeText(x.text).then(() => flash('Copied'), () => flash('Couldn\'t copy. Select the text instead.')); break; }
+    case 'script-del': { const x = meta.get('script-' + id); if (!x) break; closeSheet(); meta.delete('script-' + id); w(store.del(COL.meta + '/script-' + id)); render(); flash('Deleted', () => { putScript(id, x); render(); }); break; }
   }
 });
 function revealCard() { const ta = $('attempt'); if (ta) rv.attempt = ta.value; rv.shown = true; rv.flip = true; render(); window.scrollTo(0, 0); }
@@ -799,8 +835,8 @@ function start(s) {
     softRender();
   }, onErr);
   s.watch(COL.meta, snap => { meta.clear(); snap.docs.forEach(d => meta.set(d.id, d.data())); if (!snap.fromCache || snap.docs.length) metaLoaded = true; if (loaded.cards && !seedChecked && metaLoaded) { seedChecked = true; maybeSeed(); }
-    const sig = JSON.stringify([...meta].filter(([k]) => /^(flag|day|idea|dil|hole)-|^page$/.test(k)).sort()), first = metaLoaded && !loaded.meta; loaded.meta = metaLoaded;
-    if (first || sig !== flagSig) { flagSig = sig; F.refresh(); if (['home', 'library', 'flags', 'daily', 'sky'].includes(view)) softRender(); }
+    const sig = JSON.stringify([...meta].filter(([k]) => /^(flag|day|idea|dil|hole|script)-|^page$/.test(k)).sort()), first = metaLoaded && !loaded.meta; loaded.meta = metaLoaded;
+    if (first || sig !== flagSig) { flagSig = sig; F.refresh(); if (['home', 'library', 'flags', 'daily', 'sky', 'terms'].includes(view)) softRender(); }
   }, onErr);
   s.watch(COL.journal, snap => { journal.clear(); snap.docs.forEach(d => journal.set(d.id, d.data())); if (view === 'home') softRender(); }, () => {});
   s.watch(COL.stats, snap => { stats.clear(); snap.docs.forEach(d => stats.set(d.id, d.data())); if (view === 'home') softRender(); }, () => {});
