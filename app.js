@@ -96,22 +96,23 @@ function schedule(c, r) { // r: 1 again, 2 hard, 3 good, 4 easy
   }
   return {ease: +ease.toFixed(2), ivl, reps, lapses, due: addDays(today(), ivl), seen: c.seen || today(), last: today()};
 }
-const ivlLabel = d => d === 0 ? 'again today' : d === 1 ? '1 day' : d < 30 ? d + ' days' : d < 365 ? Math.round(d / 30) + ' mo' : (d / 365).toFixed(1) + ' yr';
+const ivlLabel = d => d === 0 ? 'tomorrow' : d === 1 ? '1 day' : d < 30 ? d + ' days' : d < 365 ? Math.round(d / 30) + ' mo' : (d / 365).toFixed(1) + ' yr';
 function newToday() { let n = 0; cards.forEach(c => { if (c.seen === today()) n++; }); return n; }
 let deal = Math.random(); // the shuffle: holds until a review starts, so Practice shows the card that really comes first
 function reviewQueue(deck) {
   const key = new Map(); cards.forEach(c => key.set(c.id, roll(c.id + deal)));
   const mix = list => list.sort((a, b) => key.get(a.id) - key.get(b.id));
   const all = [...cards.values()].filter(c => !deck || c.deck === deck);
-  const due = all.filter(isDue), again = mix(due.filter(c => c.last === today())); // forgotten earlier today: after everything else
+  const due = all.filter(c => isDue(c) && c.last !== today()); // each card counts once a day: forgotten ones wait in tryAgain()
   const room = Math.max(0, settings.newPerDay - newToday());
   const fresh = mix(all.filter(isNew));
   // mix decks in new cards so quotes and ideas both show up
   const byDeck = {}; fresh.forEach(c => (byDeck[c.deck] = byDeck[c.deck] || []).push(c));
   const mixed = []; const lists = Object.values(byDeck); let i = 0;
   while (mixed.length < room && lists.some(l => l.length)) { const l = lists[i++ % lists.length]; if (l.length) mixed.push(l.shift()); }
-  return [...mix([...due.filter(c => c.last !== today()), ...mixed]), ...again];
+  return mix([...due, ...mixed]);
 }
+const tryAgain = () => [...cards.values()].filter(c => isDue(c) && c.last === today()); // forgotten today: an optional extra round, otherwise back tomorrow
 function activeDays() {
   const days = new Set([...meta.keys()].filter(k => k.startsWith('day-')).map(k => k.slice(4))); cards.forEach(c => { if (c.last) days.add(c.last); }); stats.forEach(s => days.add(s.day)); journal.forEach((j, d) => { if (snippet(j)) days.add(d); }); F.days().concat(P.days(), H.days()).forEach(d => days.add(d));
   return days;
@@ -250,7 +251,7 @@ const minutes = n => Math.max(1, Math.round(n * 0.3));
 function steps() { // today's few things, in order; the first undone one is offered up front
   const q = reviewQueue().length, p = P.status(), j = journal.get(today()) || {}, out = [];
   if (p) out.push({go: 'daily', icon: 'page', done: p.done, title: p.done ? 'Today\'s page' : p.started ? 'Finish today\'s page' : 'Open today\'s page', sub: p.line, cta: p.started ? 'Continue' : 'Open', art: p.started ? '' : F.peek()});
-  out.push({go: 'review', icon: 'cards', done: !q, title: q ? 'Review ' + q + ' card' + (q === 1 ? '' : 's') : 'Cards reviewed', sub: q ? 'About ' + minutes(q) + ' min' : 'Nothing due until tomorrow', cta: 'Start'});
+  out.push({go: 'review', icon: 'cards', done: !q, title: q ? 'Review ' + q + ' card' + (q === 1 ? '' : 's') : 'Cards reviewed', sub: q ? 'About ' + minutes(q) + ' min' : tryAgain().length ? 'The ones you forgot come back tomorrow' : 'Nothing due until tomorrow', cta: 'Start'});
   const d = todaysDrill();
   out.push({drill: d.id, icon: d.id, done: [...stats.values()].some(s => s.day === today()), title: d.name, sub: d.sub, cta: 'Try it'});
   const wrote = !!(j.text || (j.answers && Object.values(j.answers).some(Boolean)));
@@ -315,6 +316,7 @@ function snippet(j) { const parts = []; if (j.answers) Object.entries(j.answers)
 /* =========================== REVIEW =========================== */
 let rv = null; // {queue, i, shown, attempt, done, deck}
 function startReview(deck) { const qq = reviewQueue(deck); rv = {queue: qq.map(c => c.id), i: 0, shown: false, attempt: '', done: 0, total: qq.length, deck}; deal = Math.random(); }
+const againBtn = plain => { const n = tryAgain().length; return n ? `<button class="btn wide ${plain ? 'plain' : ''}" data-act="try-again">Try the ${n === 1 ? 'one' : n} you forgot again</button>` : ''; };
 const cramChips = () => DECKS.filter(d => [...cards.values()].some(c => c.deck === d.id)).map(d => `<button class="chip big" data-act="cram" data-deck="${d.id}">${d.name}</button>`).join('');
 const askFor = c => c.deck === 'quotes' ? 'Who said it? Where is it from?' : c.deck === 'music' ? 'How does it go? First line, hook, beat…' : c.deck === 'me' ? 'Picture it. What comes back?' : 'Explain it like you would in a conversation.';
 function vReview(m) {
@@ -326,6 +328,7 @@ function vReview(m) {
     <p class="muted">Cards come back right before you'd forget them. That spacing is what makes them stick.</p></div>
     ${rv.lit ? `<button class="btn wide" data-go="sky">See your ${rv.lit === 1 ? 'new star' : rv.lit + ' new stars'}</button>` : ''}
     <button class="btn wide ${rv.lit ? 'plain' : ''}" data-act="leave">Done</button>
+    ${tryAgain().length ? `${againBtn(true)}<p class="small muted">Only if you feel like it. Otherwise ${tryAgain().length === 1 ? 'it comes' : 'they come'} back tomorrow.</p>` : ''}
     <h2>Keep going with one deck</h2>
     <div class="row">${cramChips()}</div>`;
     return;
@@ -368,7 +371,6 @@ function rate(r) {
   patchCard(id, schedule(c, r));
   if (!S.learned(c) && S.learned(cards.get(id))) rv.lit = (rv.lit || 0) + 1;
   rv.done++; rv.i++; rv.shown = false; rv.attempt = '';
-  if (r === 1) rv.queue.push(id); // see it again this session
   render(); window.scrollTo(0, 0);
 }
 
@@ -423,7 +425,7 @@ function vPractice(m) {
   m.innerHTML = `<section class="room"><h1>Practice</h1>
     ${c ? `<button class="stack" data-go="review"><span class="stack-card"><span class="chip deck-${c.deck}">${esc(deckName(c.deck))}</span><span class="stack-q ${c.front.length > 80 ? 'long' : ''}">${esc(c.front)}</span><span class="pill">Start</span></span></button>
       <p class="stack-note"><b>${q.length} card${q.length === 1 ? '' : 's'} ready</b> About ${minutes(q.length)} min</p>`
-    : `<div class="stack idle"><span class="stack-card"><span class="stack-q">All caught up.</span><span class="small muted">Your next cards come back right before you'd forget them. Want more now?</span><span class="row">${cramChips()}</span></span></div>`}
+    : `<div class="stack idle"><span class="stack-card"><span class="stack-q">All caught up.</span><span class="small muted">Your next cards come back right before you'd forget them. Want more now?</span>${againBtn()}<span class="row">${cramChips()}</span></span></div>`}
   </section>
   <section class="page"><h2>Memory gym</h2>
     <button class="next drill-pick" data-drill="${pickd.id}"><span class="next-icon">${A.icon(pickd.id)}</span><span class="next-text"><b>${pickd.name}</b><small>${pickd.sub}</small></span><span class="pill">Today's drill</span></button>
@@ -767,6 +769,7 @@ document.addEventListener('click', e => {
     case 'j-today': jDay = null; render(); break;
     case 'j-card': { const day = jDay || today(); const ans = ((journal.get(day) || {}).answers || {})[t.dataset.q]; editCard(null, 'me', t.dataset.q.replace(/today/i, 'on ' + shortDate(day))); setTimeout(() => { const f = $('cardForm'); if (f) f.back.value = ans || ''; }, 60); break; }
     case 'reveal': revealCard(); break;
+    case 'try-again': { const ids = shuffle(tryAgain()).map(c => c.id); rv = {queue: ids, i: 0, shown: false, attempt: '', done: 0, total: ids.length}; go('review'); break; }
     case 'cram': { const ids = shuffle([...cards.values()].filter(c => c.deck === t.dataset.deck)).slice(0, 15).map(c => c.id); rv = {queue: ids, i: 0, shown: false, attempt: '', done: 0, total: ids.length}; go('review'); break; }
     case 'edit': closeSheet(); editCard(id); break;
     case 'add-where': closeSheet(); editCard(id); setTimeout(() => { const f = $('cardForm'); if (f) f.where.focus(); }, 80); break;
