@@ -82,26 +82,35 @@ $('tundo').addEventListener('click', () => { if (undoFn) undoFn(); undoFn = null
 /* ---------- spaced repetition (SM-2 style) ---------- */
 const isNew = c => !c.reps && !c.due;
 const isDue = c => c.due && c.due <= today();
+const roll = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 2 ** 32; }; // same text, same number from 0 to 1
+// Cards learned together would otherwise come back together forever. The nudge is fixed per card and day, so the buttons show the real gap.
+function spread(ivl, id) { if (ivl < 3) return ivl; const span = Math.max(1, Math.round(ivl * 0.15)); return ivl - Math.floor(span / 2) + Math.floor(roll(id + today()) * (span + 1)); }
 function schedule(c, r) { // r: 1 again, 2 hard, 3 good, 4 easy
   let ease = c.ease || 2.5, ivl = c.ivl || 0, reps = c.reps || 0, lapses = c.lapses || 0;
   if (r === 1) { lapses += reps ? 1 : 0; reps = 0; ivl = 0; ease = Math.max(1.3, ease - 0.2); }
-  else if (r === 2) { ivl = Math.max(1, Math.round((ivl || 1) * 1.2)); ease = Math.max(1.3, ease - 0.15); reps++; }
-  else if (r === 3) { ivl = reps === 0 ? 1 : reps === 1 ? 3 : Math.round(ivl * ease); reps++; }
-  else { ivl = reps === 0 ? 4 : Math.round(Math.max(ivl, 1) * ease * 1.3); ease += 0.15; reps++; }
+  else { // every answer but Forgot moves the card further out than last time, and a harder answer never waits longer than an easier one
+    const hard = reps ? Math.max(ivl + 1, Math.round(ivl * 1.2)) : 1, good = reps === 0 ? 1 : reps === 1 ? Math.max(3, hard) : Math.max(hard, Math.round(ivl * ease));
+    const easy = reps === 0 ? 4 : Math.max(good + 1, Math.round(Math.max(ivl, 1) * ease * 1.3));
+    ivl = spread(r === 2 ? hard : r === 3 ? good : easy, c.id);
+    ease = r === 2 ? Math.max(1.3, ease - 0.15) : r === 4 ? ease + 0.15 : ease; reps++;
+  }
   return {ease: +ease.toFixed(2), ivl, reps, lapses, due: addDays(today(), ivl), seen: c.seen || today(), last: today()};
 }
 const ivlLabel = d => d === 0 ? 'again today' : d === 1 ? '1 day' : d < 30 ? d + ' days' : d < 365 ? Math.round(d / 30) + ' mo' : (d / 365).toFixed(1) + ' yr';
 function newToday() { let n = 0; cards.forEach(c => { if (c.seen === today()) n++; }); return n; }
+let deal = Math.random(); // the shuffle: holds until a review starts, so Practice shows the card that really comes first
 function reviewQueue(deck) {
+  const key = new Map(); cards.forEach(c => key.set(c.id, roll(c.id + deal)));
+  const mix = list => list.sort((a, b) => key.get(a.id) - key.get(b.id));
   const all = [...cards.values()].filter(c => !deck || c.deck === deck);
-  const due = all.filter(isDue).sort((a, b) => a.due < b.due ? -1 : 1);
+  const due = all.filter(isDue), again = mix(due.filter(c => c.last === today())); // forgotten earlier today: after everything else
   const room = Math.max(0, settings.newPerDay - newToday());
-  const fresh = all.filter(isNew).sort((a, b) => (a.order ?? a.created ?? 0) - (b.order ?? b.created ?? 0));
+  const fresh = mix(all.filter(isNew));
   // mix decks in new cards so quotes and ideas both show up
   const byDeck = {}; fresh.forEach(c => (byDeck[c.deck] = byDeck[c.deck] || []).push(c));
   const mixed = []; const lists = Object.values(byDeck); let i = 0;
   while (mixed.length < room && lists.some(l => l.length)) { const l = lists[i++ % lists.length]; if (l.length) mixed.push(l.shift()); }
-  return [...due, ...mixed];
+  return [...mix([...due.filter(c => c.last !== today()), ...mixed]), ...again];
 }
 function activeDays() {
   const days = new Set([...meta.keys()].filter(k => k.startsWith('day-')).map(k => k.slice(4))); cards.forEach(c => { if (c.last) days.add(c.last); }); stats.forEach(s => days.add(s.day)); journal.forEach((j, d) => { if (snippet(j)) days.add(d); }); F.days().concat(P.days(), H.days()).forEach(d => days.add(d));
@@ -305,7 +314,7 @@ function snippet(j) { const parts = []; if (j.answers) Object.entries(j.answers)
 
 /* =========================== REVIEW =========================== */
 let rv = null; // {queue, i, shown, attempt, done, deck}
-function startReview(deck) { const qq = reviewQueue(deck); rv = {queue: qq.map(c => c.id), i: 0, shown: false, attempt: '', done: 0, total: qq.length, deck}; }
+function startReview(deck) { const qq = reviewQueue(deck); rv = {queue: qq.map(c => c.id), i: 0, shown: false, attempt: '', done: 0, total: qq.length, deck}; deal = Math.random(); }
 const cramChips = () => DECKS.filter(d => [...cards.values()].some(c => c.deck === d.id)).map(d => `<button class="chip big" data-act="cram" data-deck="${d.id}">${d.name}</button>`).join('');
 const askFor = c => c.deck === 'quotes' ? 'Who said it? Where is it from?' : c.deck === 'music' ? 'How does it go? First line, hook, beat…' : c.deck === 'me' ? 'Picture it. What comes back?' : 'Explain it like you would in a conversation.';
 function vReview(m) {
