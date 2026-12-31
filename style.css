@@ -342,7 +342,7 @@ body[data-view=library] .room{padding-bottom:24px}
 .dp .dock .btn{margin-top:0}.dp .dock textarea+.btn{margin-top:10px}
 .dp-kicker{font-weight:700;font-size:15px;color:var(--acc);margin-bottom:8px}
 .dp-text{font-size:18px;line-height:1.55}
-.dp-two{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.dp-two{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}.dp-two.even{grid-template-columns:1fr 1fr}.dp-two.even .btn{padding-left:10px;padding-right:10px}
 .dp-idea{position:relative;overflow:hidden;margin-bottom:18px;padding:26px 22px 24px;border-radius:24px;background:var(--stars) 30% 20%,linear-gradient(#0b1024,#1c3a6c);color:var(--paper)}
 .dp-idea .dp-kicker{color:var(--paper);opacity:.85;padding-right:44px}
 .dp-idea h1{font-size:clamp(34px,9.6vw,46px);line-height:1.03;color:#ffe9b0;padding-right:28px}

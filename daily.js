@@ -131,7 +131,7 @@ window.PBDaily = (() => {
     ${before ? `<p class="dp-then">On ${e(ctx.shortDate(before.day))} you ended up at <b>${e(d.sides[then].label)}</b>. ${then === now.side ? 'Same door today.' : 'Today you took the other door.'}</p>` : ''}
     <section class="verdict s${now.side} ${ui.enter ? 'enter' : ''}"><small>You picked</small><h2>${e(mine.label)}</h2><p><b>${e(mine.who)} is with you.</b> ${e(mine.why)}</p>${more(mine)}</section>
     <section class="against s${1 - now.side} ${ui.enter ? 'enter' : ''}"><small>The best case against you</small><p><b>${e(other.who)}, for "${e(other.label)}".</b> ${e(other.why)}</p>${more(other)}</section>
-    <div class="dock still">${now.moved == null ? `<div class="dp-two"><button class="btn plain" data-daily="moved" data-moved="1">That got me</button><button class="btn" data-daily="moved" data-moved="0">Still my pick</button></div>`
+    <div class="dock still">${now.moved == null ? `<p class="dp-then">There's no wrong answer. Did that change your mind?</p><div class="dp-two even"><button class="btn plain" data-daily="moved" data-moved="1">Changed my mind</button><button class="btn" data-daily="moved" data-moved="0">Sticking with mine</button></div>`
       : `<p class="dp-then">${now.moved ? `You switched to <b>${e(other.label)}</b>.` : 'You stuck with it.'} <button class="link" data-daily="unmove">Change</button></p>${nextBtn(list)}`}</div>`;
   }
   function setLast(id, f) { const a = log(id).slice(); a[a.length - 1] = {...a[a.length - 1], ...f}; ctx.save('dil-' + id, {log: a}); }
